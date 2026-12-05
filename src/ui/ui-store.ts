@@ -1,0 +1,39 @@
+import type { PackKind } from '../core/packs';
+import type { AssetCategory } from '../core/types';
+
+export type DialogId = 'new' | 'import' | 'export' | 'settings' | 'shortcuts' | 'about';
+
+export interface ConfirmRequest {
+  title: string;
+  message: string;
+  buttons: { id: string; label: string; primary?: boolean; danger?: boolean }[];
+  resolve: (id: string) => void;
+}
+
+export interface ImportSettings {
+  category: AssetCategory; folder: string; name: string; autoDetect: boolean; blocksLight: boolean; tileSquares: number;
+  pack: PackKind; sliceCols: number; sliceRows: number;
+}
+
+/** Tiny observable for UI-only state (which dialog is open, last import settings). */
+class UIStore {
+  dialog: DialogId | null = null;
+  confirm: ConfirmRequest | null = null;
+  importSettings: ImportSettings = { category: 'tiles', folder: '', name: '', autoDetect: true, blocksLight: true, tileSquares: 2, pack: 'auto', sliceCols: 1, sliceRows: 1 };
+  private fns = new Set<() => void>();
+
+  subscribe = (fn: () => void) => { this.fns.add(fn); return () => { this.fns.delete(fn); }; };
+  private emit() { this.fns.forEach((f) => f()); }
+
+  open(id: DialogId) { this.dialog = id; this.emit(); }
+  close() { this.dialog = null; this.emit(); }
+  patchImport(p: Partial<ImportSettings>) { this.importSettings = { ...this.importSettings, ...p }; this.emit(); }
+
+  ask(req: Omit<ConfirmRequest, 'resolve'>): Promise<string> {
+    return new Promise((resolve) => {
+      this.confirm = { ...req, resolve: (id) => { this.confirm = null; this.emit(); resolve(id); } };
+      this.emit();
+    });
+  }
+}
+export const uiStore = new UIStore();

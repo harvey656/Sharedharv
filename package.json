@@ -1,0 +1,74 @@
+{
+  "name": "dungeon-studio-pro",
+  "productName": "Dungeon Studio Pro",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dungeon Studio Pro — a battlemap designer with layered terrain painting, dynamic 2D lighting and VTT export",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "author": "Dungeon Studio Pro",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "start": "vite build && vite preview --open",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "node tests/e2e/smoke.mjs",
+    "app": "vite build && electron .",
+    "dist": "vite build && electron-builder",
+    "dist:dir": "vite build && electron-builder --dir"
+  },
+  "build": {
+    "appId": "app.dungeonstudio.pro",
+    "productName": "Dungeon Studio Pro",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "fileAssociations": [
+      {
+        "ext": "dps",
+        "name": "Dungeon Studio Project",
+        "description": "Dungeon Studio Pro battlemap"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.graphics-design"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Graphics"
+    }
+  },
+  "dependencies": {
+    "lucide-preact": "^1.88.0",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.11",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}
