@@ -77,7 +77,8 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "perMachine": false
+      "perMachine": false,
+      "artifactName": "Dungeon-Studio-Pro-Setup-${version}.${ext}"
     },
     "artifactName": "Dungeon-Studio-Pro-${version}-${os}-${arch}.${ext}",
     "publish": [
@@ -86,7 +87,10 @@
         "owner": "harvey656",
         "repo": "Sharedharv"
       }
-    ]
+    ],
+    "portable": {
+      "artifactName": "Dungeon-Studio-Pro-Portable-${version}.${ext}"
+    }
   },
   "dependencies": {
     "lucide-preact": "^1.88.0",
