@@ -7,9 +7,7 @@ import { LightingBar, OptionsBar } from './OptionsBar';
 import { Viewport } from './Viewport';
 import { DocTab, StatusBar } from './StatusBar';
 import { Toast } from './Toast';
-import { AssetPanel } from './panels/AssetPanel';
-import { InspectorPanel } from './panels/InspectorPanel';
-import { LayersPanel } from './panels/LayersPanel';
+import { FloatLayer, Sidebar } from './dock/Dock';
 import { AboutDialog, ConfirmDialog, ImportDialog, NewMapDialog, SettingsDialog, ShortcutsDialog } from './dialogs/Dialogs';
 import { ExportDialog } from './dialogs/ExportDialog';
 import { UpdateDialog } from './dialogs/UpdateDialog';
@@ -69,17 +67,15 @@ export function App({ editor }: { editor: Editor }) {
         <LightingBar />
         <div class="workspace">
           <Toolbar />
+          <Sidebar side="left" />
           <main class="center">
             <DocTab />
             <Viewport />
           </main>
-          <aside class="right">
-            <AssetPanel />
-            <InspectorPanel />
-            <LayersPanel />
-          </aside>
+          <Sidebar side="right" />
         </div>
         <StatusBar />
+        <FloatLayer />
         <Toast />
         {ui.dialog === 'new' && <NewMapDialog />}
         {ui.dialog === 'import' && <ImportDialog />}

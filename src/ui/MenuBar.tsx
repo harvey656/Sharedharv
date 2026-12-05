@@ -3,6 +3,8 @@ import type { Editor } from '../core/editor';
 import { useEditor, useTopics } from './hooks';
 import { deleteLevel, loadSample, newProject, openProject, saveProject } from './actions';
 import { levelCount } from '../core/levels';
+import { dockStore } from './dock/dock-store';
+import { PANEL_IDS, PANEL_TITLES, hidePanel, isVisible, showPanel } from './dock/model';
 import { uiStore } from './ui-store';
 import { exportDungeondraft, exportPack } from './importer';
 import { LayersIcon } from './icons';
@@ -69,6 +71,9 @@ function buildMenus(ed: Editor): Menu[] {
       { label: 'Actual Size (100%)', shortcut: '1', run: () => ed.setZoom(1) },
       { label: 'Zoom In', shortcut: '+', run: () => ed.zoomAt(ed.viewport.w / 2, ed.viewport.h / 2, 1.25) },
       { label: 'Zoom Out', shortcut: '−', run: () => ed.zoomAt(ed.viewport.w / 2, ed.viewport.h / 2, 0.8) },
+      { sep: true, label: '' },
+      ...PANEL_IDS.map((p) => ({ label: PANEL_TITLES[p], checked: isVisible(dockStore.layout, p), run: () => dockStore.set(isVisible(dockStore.layout, p) ? hidePanel(dockStore.layout, p) : showPanel(dockStore.layout, p)) })),
+      { label: 'Reset Panel Layout', run: () => dockStore.reset() },
     ] },
     { label: 'Help', items: [
       { label: 'Keyboard Shortcuts', shortcut: 'F1', run: () => uiStore.open('shortcuts') },
