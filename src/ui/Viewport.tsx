@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { useEditor, useTopics } from './hooks';
 import { findElement } from '../core/elements';
 import { fontStack, labelBox } from '../core/labels';
-import { ViewportController } from './viewport';
+import { ViewportController } from './viewport-controller';
 import { collectDropped } from '../assets/importing';
 import { uiStore } from './ui-store';
 import { importEntries } from './importer';
