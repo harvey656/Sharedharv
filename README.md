@@ -6,6 +6,8 @@ Runs as a desktop app (Electron) or in any modern browser.
 
 ## Run
 
+**Quickest:** open `Dungeon-Studio.html` in any browser (double-click it). It is a prebuilt, self-contained copy. Do not open `index.html`; that is the source entry and needs a dev server. After changing code, `npm run build:portable` refreshes `Dungeon-Studio.html`.
+
 ```bash
 npm install
 npm start            # build and open in your browser (Windows, macOS, Linux)
