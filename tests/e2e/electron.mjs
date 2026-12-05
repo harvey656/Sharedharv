@@ -13,8 +13,17 @@ mkdirSync(OUT, { recursive: true });
 let checks = 0, failures = 0;
 const ok = (c, m) => { checks++; if (!c) { failures++; console.log('  ✗ FAIL:', m); } else console.log('  ✓', m); };
 
+// A throwaway release feed: a newer version than the app, with release notes.
+import http from 'node:http';
+const feed = http.createServer((req, res) => {
+  const body = ['version: 99.0.0', 'files:', '  - url: Dungeon-Studio-Pro-99.0.0.AppImage', '    sha512: AAAA', '    size: 1', 'path: Dungeon-Studio-Pro-99.0.0.AppImage', 'sha512: AAAA', "releaseDate: '2030-01-01T00:00:00.000Z'", 'releaseNotes: "<h2>Big update</h2><ul><li>Shiny things</li></ul>"', ''].join('\n');
+  res.writeHead(200, { 'content-type': 'text/yaml' }); res.end(req.url.includes('.yml') ? body : '');
+}).listen(0, '127.0.0.1');
+await new Promise((r) => feed.once('listening', r));
+const feedUrl = `http://127.0.0.1:${feed.address().port}`;
+
 const tmp = mkdtempSync(path.join(tmpdir(), 'dsp-'));
-const app = await _electron.launch({ executablePath: require('electron'), args: [root, '--no-sandbox', '--disable-gpu'], cwd: root });
+const app = await _electron.launch({ executablePath: require('electron'), args: [root, '--no-sandbox', '--disable-gpu'], cwd: root, env: { ...process.env, DSP_TEST_UPDATE_URL: feedUrl } });
 try {
   const page = await app.firstWindow();
   const errors = [];
@@ -65,6 +74,17 @@ try {
   await page.waitForFunction(() => !document.querySelector('[role=dialog]'), null, { timeout: 15000 });
   ok(existsSync(pngPath) && readFileSync(pngPath).subarray(1, 4).toString() === 'PNG', 'PNG exported via native save dialog');
 
+  console.log('Updater');
+  ok(await page.evaluate(() => !!window.dsp.updater && typeof window.dsp.updater.check === 'function'), 'updater bridge is exposed');
+  await page.click('text=Help');
+  await page.click('text=Check for Updates');
+  await page.waitForSelector('[role=dialog]:has-text("Version 99.0.0 is available")', { timeout: 15000 });
+  const dlg = await page.textContent('[role=dialog]');
+  ok(dlg.includes('Big update') && dlg.includes('Shiny things') && !dlg.includes('<h2>'), 'update dialog shows the new version and readable release notes');
+  ok(dlg.includes('Installed version') && dlg.includes('Check for updates automatically'), 'dialog shows the installed version and the auto-check option');
+  await page.click('[role=dialog] button:has-text("Later")');
+  ok(await page.evaluate(() => !document.querySelector('[role=dialog]')), '"Later" dismisses the dialog');
+
   console.log('Unsaved-changes protection');
   await page.evaluate(() => { editor.doc.title = 'Dirty again'; editor.commit(); });
   await page.waitForTimeout(150);
@@ -83,6 +103,6 @@ try {
   await Promise.race([closed, new Promise((r) => setTimeout(r, 8000))]);
   ok(true, 'Discard closes the app');
 } catch (e) { failures++; console.log('  ✗ CRASH:', e); }
-finally { await app.close().catch(() => {}); }
+finally { await app.close().catch(() => {}); feed.close(); }
 console.log(`\n${checks - failures}/${checks} checks passed`);
 process.exit(failures ? 1 : 0);

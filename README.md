@@ -8,6 +8,8 @@ Runs as a desktop app (Electron) or in any modern browser.
 
 **Installable apps:** every tagged release (`v*`) and every manual run of the *Build desktop apps* workflow (Actions tab → Run workflow) builds a Windows installer and portable `.exe`, a Linux AppImage and `.deb`, and a macOS `.dmg`. Tagged builds are attached to the GitHub Release; manual runs leave them under the run's Artifacts. Locally: `npm run dist:linux` (Linux), `npm run dist:win` (needs Windows, or Wine on Linux), `npm run dist` (current OS). Output goes to `release/`. The builds are unsigned, so Windows SmartScreen and macOS Gatekeeper will warn on first launch.
 
+**Updates:** the desktop app checks GitHub Releases (Help → Check for Updates, and automatically on launch unless turned off). Windows installer and Linux AppImage builds download and install in place; portable, `.deb` and macOS builds open the release page instead (macOS auto-update needs a signed build). To ship an update: bump `version` in `package.json`, push a tag `v<version>`; the workflow uploads the installers plus the `latest*.yml` metadata the updater reads.
+
 **Quickest:** open `Dungeon-Studio.html` in any browser (double-click it). It is a prebuilt, self-contained copy. Do not open `index.html`; that is the source entry and needs a dev server. After changing code, `npm run build:portable` refreshes `Dungeon-Studio.html`.
 
 ```bash

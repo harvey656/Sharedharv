@@ -8,7 +8,19 @@ ipcRenderer.on('dsp:open-path', (_e, p) => { if (openCb) openCb(p); else queued.
 let closeCb = null;
 ipcRenderer.on('dsp:before-close', () => { if (closeCb) closeCb(); });
 
+let updateCb = null;
+ipcRenderer.on('dsp:update-state', (_e, s) => { if (updateCb) updateCb(s); });
+
 contextBridge.exposeInMainWorld('dsp', {
+  updater: {
+    get: () => ipcRenderer.invoke('dsp:update:get'),
+    check: () => ipcRenderer.invoke('dsp:update:check'),
+    download: () => ipcRenderer.invoke('dsp:update:download'),
+    install: () => ipcRenderer.invoke('dsp:update:install'),
+    setAuto: (on) => ipcRenderer.invoke('dsp:update:setAuto', !!on),
+    openPage: () => ipcRenderer.invoke('dsp:update:openPage'),
+    onState: (cb) => { updateCb = cb; },
+  },
   openProject: () => ipcRenderer.invoke('dsp:openProject'),
   readPath: (p) => ipcRenderer.invoke('dsp:readPath', p),
   saveProject: (a) => ipcRenderer.invoke('dsp:saveProject', a),

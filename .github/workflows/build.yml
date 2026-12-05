@@ -39,6 +39,8 @@ jobs:
             release/*.AppImage
             release/*.deb
             release/*.dmg
+            release/*.blockmap
+            release/latest*.yml
           if-no-files-found: error
       - name: Attach to release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
@@ -49,3 +51,5 @@ jobs:
             release/*.AppImage
             release/*.deb
             release/*.dmg
+            release/*.blockmap
+            release/latest*.yml

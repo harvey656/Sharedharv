@@ -5,6 +5,7 @@
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const updates = require('./updater.cjs');
 
 const DEV_URL = process.env.DSP_DEV_URL || '';
 const PROJECT_FILTERS = [{ name: 'Dungeon Studio project', extensions: ['dps', 'json'] }];
@@ -105,6 +106,7 @@ else {
       ]));
     } else Menu.setApplicationMenu(null); // the app has its own menu bar
     installIpc();
+    updates.setup({ getWindow: () => win, isDirty: () => dirty, allowQuit: () => { forceClose = true; } });
     process.argv.slice(1).filter(isProjectPath).forEach((p) => { allowed.add(path.resolve(p)); pendingPaths.push(path.resolve(p)); });
     createWindow();
     app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });

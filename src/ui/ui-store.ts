@@ -1,7 +1,7 @@
 import type { PackKind } from '../core/packs';
 import type { AssetCategory } from '../core/types';
 
-export type DialogId = 'new' | 'import' | 'export' | 'settings' | 'shortcuts' | 'about';
+export type DialogId = 'new' | 'import' | 'export' | 'settings' | 'shortcuts' | 'about' | 'update';
 
 export interface ConfirmRequest {
   title: string;

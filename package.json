@@ -79,11 +79,19 @@
       "allowToChangeInstallationDirectory": true,
       "perMachine": false
     },
-    "artifactName": "Dungeon-Studio-Pro-${version}-${os}-${arch}.${ext}"
+    "artifactName": "Dungeon-Studio-Pro-${version}-${os}-${arch}.${ext}",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "harvey656",
+        "repo": "Sharedharv"
+      }
+    ]
   },
   "dependencies": {
     "lucide-preact": "^1.88.0",
-    "preact": "^11.3.0"
+    "preact": "^11.3.0",
+    "electron-updater": "^6.6.2"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",

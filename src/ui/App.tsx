@@ -12,6 +12,8 @@ import { InspectorPanel } from './panels/InspectorPanel';
 import { LayersPanel } from './panels/LayersPanel';
 import { AboutDialog, ConfirmDialog, ImportDialog, NewMapDialog, SettingsDialog, ShortcutsDialog } from './dialogs/Dialogs';
 import { ExportDialog } from './dialogs/ExportDialog';
+import { UpdateDialog } from './dialogs/UpdateDialog';
+import { initUpdates } from './updates';
 import { installShortcuts } from './shortcuts';
 import { guardUnsaved, openPath } from './actions';
 import { clearAutosave, readAutosave, writeAutosave } from '../io/autosave';
@@ -19,6 +21,7 @@ import { openProjectText, serializeProject } from '../io/project';
 import { isElectron } from '../io/platform';
 
 function useSession(ed: Editor) {
+  useEffect(() => { initUpdates(); }, []);
   useEffect(() => {
     const off = installShortcuts(ed);
 
@@ -84,6 +87,7 @@ export function App({ editor }: { editor: Editor }) {
         {ui.dialog === 'settings' && <SettingsDialog />}
         {ui.dialog === 'shortcuts' && <ShortcutsDialog />}
         {ui.dialog === 'about' && <AboutDialog />}
+        {ui.dialog === 'update' && <UpdateDialog />}
         <ConfirmDialog />
       </div>
     </EditorContext.Provider>

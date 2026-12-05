@@ -72,6 +72,7 @@ function buildMenus(ed: Editor): Menu[] {
     ] },
     { label: 'Help', items: [
       { label: 'Keyboard Shortcuts', shortcut: 'F1', run: () => uiStore.open('shortcuts') },
+      { label: 'Check for Updates…', run: () => uiStore.open('update') },
       { label: 'About Dungeon Studio Pro', run: () => uiStore.open('about') },
     ] },
   ];

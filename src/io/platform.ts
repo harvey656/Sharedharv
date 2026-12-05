@@ -6,7 +6,17 @@
 export interface OpenedFile { name: string; text: string; token: unknown }
 export interface SavedFile { name: string; token: unknown }
 
+export interface UpdateState {
+  status: 'idle' | 'checking' | 'available' | 'none' | 'downloading' | 'ready' | 'error' | 'unavailable';
+  current: string; version: string; notes: string; percent: number; error: string;
+  canAuto: boolean; auto: boolean; releaseUrl: string; platform: string;
+}
+interface UpdaterBridge {
+  get(): Promise<UpdateState>; check(): Promise<void>; download(): Promise<void>; install(): Promise<boolean>;
+  setAuto(on: boolean): Promise<void>; openPage(): Promise<void>; onState(cb: (s: UpdateState) => void): void;
+}
 interface DspBridge {
+  updater?: UpdaterBridge;
   openProject(): Promise<{ path: string; name: string; text: string } | null>;
   readPath(path: string): Promise<{ path: string; name: string; text: string } | null>;
   saveProject(a: { text: string; path: string | null; suggested: string }): Promise<{ path: string; name: string } | null>;
