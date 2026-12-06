@@ -15,6 +15,7 @@ function applyMeta(asset: Asset, meta: Record<string, unknown>): void {
 }
 
 const MAX_IMAGES = 500;   // decoded full-size images kept in memory
+const MAX_IMAGE_PIXELS = 48_000_000; // ~190 MB of decoded art
 const MAX_THUMBS = 4000;  // preview strings kept in memory
 
 /** A decoded picture we can draw from, plus its size. Done off the main thread where the browser allows. */
@@ -97,7 +98,12 @@ export class AssetLibrary implements AssetLookup {
   private lists = new Map<AssetCategory, { rev: number; list: Asset[] }>();
 
   // Full-size art is loaded on demand and kept in a small LRU; previews likewise.
-  private imgs = new Map<string, HTMLImageElement>();
+  private imgs = new Map<string, HTMLImageElement | HTMLCanvasElement>();
+  private imgPixels = 0;
+  private revs = new Map<string, number>();
+  /** Changes only when this asset's own art or settings change (cheap cache key for painted terrain). */
+  artRev(id: string): number { return this.revs.get(id) ?? 0; }
+  private bump(id: string) { this.revs.set(id, (this.revs.get(id) ?? 0) + 1); }
   private loading = new Set<string>();
   private failed = new Set<string>();
   private queue: string[] = [];
@@ -164,10 +170,36 @@ export class AssetLibrary implements AssetLookup {
       try {
         await new Promise<void>((res, rej) => { img.onload = () => res(); img.onerror = () => rej(new Error('decode')); img.src = url; });
       } finally { setTimeout(() => URL.revokeObjectURL(url), 5000); }
-      this.imgs.set(id, img);
-      while (this.imgs.size > MAX_IMAGES) this.imgs.delete(this.imgs.keys().next().value as string);
+      this.keep(id, this.fit(id, img));
+      this.bump(id);
       this.imageReady();
     } catch { this.failed.add(id); }
+  }
+  /** Oversized art (4K textures are common) is shrunk to what the map can show, so it draws fast and uses little memory. */
+  private fit(id: string, img: HTMLImageElement): HTMLImageElement | HTMLCanvasElement {
+    const a = this.byId.get(id);
+    const nw = img.naturalWidth, nh = img.naturalHeight;
+    if (!a || !nw || !nh) return img;
+    const tiled = a.category === 'tiles' || a.category === 'walls';
+    const limit = tiled ? Math.min(1024, Math.max(256, (a.tileSize ?? 140) * 3)) : Math.min(2048, Math.max(256, Math.max(a.w ?? 0, a.h ?? 0) * 4));
+    const k = limit / Math.max(nw, nh);
+    if (k >= 0.75) return img;
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(nw * k)); c.height = Math.max(1, Math.round(nh * k));
+    const g = c.getContext('2d')!;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  }
+  private keep(id: string, img: HTMLImageElement | HTMLCanvasElement) {
+    const px = (i: HTMLImageElement | HTMLCanvasElement) => ((i as HTMLImageElement).naturalWidth || i.width) * ((i as HTMLImageElement).naturalHeight || i.height);
+    const old = this.imgs.get(id);
+    if (old) this.imgPixels -= px(old);
+    this.imgs.set(id, img); this.imgPixels += px(img);
+    while ((this.imgs.size > MAX_IMAGES || this.imgPixels > MAX_IMAGE_PIXELS) && this.imgs.size > 1) {
+      const k = this.imgs.keys().next().value as string;
+      this.imgPixels -= px(this.imgs.get(k)!); this.imgs.delete(k); this.patterns.delete(k);
+    }
   }
   /** A background-loaded image finished: repaint anything that was waiting for it. */
   private imageReady() {
@@ -253,7 +285,7 @@ export class AssetLibrary implements AssetLookup {
 
   add(asset: Asset): void {
     this.byId.set(asset.id, asset);
-    this.patterns.delete(asset.id);
+    this.patterns.delete(asset.id); this.bump(asset.id);
     this.changed();
   }
 

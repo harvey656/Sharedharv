@@ -102,7 +102,7 @@ export function drawTerrain(ctx: CanvasRenderingContext2D, el: TerrainEl, assets
   if (!el.points.length) return;
   const s = scaleOf(ctx);
   const level = s <= 1.05 ? 1 : s <= 2.05 ? 2 : 3;
-  const key = hashStroke(el, level, assets.version);
+  const key = hashStroke(el, level, assets.artRev(el.assetId));
   let entry = cache.get(el.id);
   if (!entry || entry.key !== key) {
     if (entry) cachedPixels -= entry.bmp.canvas.width * entry.bmp.canvas.height;
