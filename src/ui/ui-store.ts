@@ -2,7 +2,7 @@ import type { PackKind } from '../core/packs';
 import type { AssetCategory } from '../core/types';
 import type { ImportEntry } from '../assets/importing';
 
-export type DialogId = 'new' | 'import' | 'export' | 'settings' | 'shortcuts' | 'about' | 'update';
+export type DialogId = 'new' | 'import' | 'export' | 'settings' | 'shortcuts' | 'about' | 'update' | 'sheet';
 
 export interface ConfirmRequest {
   title: string;
@@ -25,6 +25,8 @@ class UIStore {
   staged: ImportEntry[] = [];
   groupCat: Record<string, AssetCategory | 'auto' | 'skip'> = {};
   reading = false;
+  /** The image the sprite-sheet dialog is slicing. */
+  sheetFile: File | null = null;
   private fns = new Set<() => void>();
 
   subscribe = (fn: () => void) => { this.fns.add(fn); return () => { this.fns.delete(fn); }; };
@@ -34,6 +36,7 @@ class UIStore {
   setGroupCat(group: string, c: AssetCategory | 'auto' | 'skip' | null) { const g = { ...this.groupCat }; if (c) g[group] = c; else delete g[group]; this.groupCat = g; this.emit(); }
   setReading(b: boolean) { this.reading = b; this.emit(); }
   clearStaged() { this.staged = []; this.groupCat = {}; this.emit(); }
+  openSheet(f: File) { this.sheetFile = f; this.dialog = 'sheet'; this.emit(); }
   open(id: DialogId) { this.dialog = id; this.emit(); }
   close() { this.dialog = null; this.emit(); }
   patchImport(p: Partial<ImportSettings>) { this.importSettings = { ...this.importSettings, ...p }; this.emit(); }

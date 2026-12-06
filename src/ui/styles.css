@@ -268,3 +268,15 @@ kbd { background: #1c1c1e; border: 1px solid #484848; border-bottom-width: 2px; 
 .vrow.asset-grid { padding: 0 8px 0 0; align-content: start; }
 .asset-card { height: var(--ch, auto); overflow: hidden; }
 .thumb-ph { width: 100%; aspect-ratio: 1; background: #151516; border-radius: 2px; }
+
+/* sprite sheet dialog */
+.sheet-dlg { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; height: min(72vh, 760px); }
+.sheet-view { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sheet-scroll { flex: 1; overflow: auto; border: 1px solid #333; border-radius: 3px; }
+.sheet-scroll canvas { display: block; }
+.sheet-side { display: flex; flex-direction: column; gap: 8px; overflow: auto; min-height: 0; }
+.sheet-list { display: flex; flex-direction: column; gap: 2px; min-height: 120px; }
+.sheet-row { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-radius: 3px; background: #252528; cursor: pointer; }
+.sheet-row.sel { outline: 1px solid #f59e0b; }
+.sheet-row.off { opacity: .5; }
+.sheet-row .ps-input { min-width: 0; }

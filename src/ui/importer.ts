@@ -148,3 +148,23 @@ export async function runStaged(ed: Editor): Promise<number> {
   if (notes.length) await uiStore.ask({ title: 'Import notes', message: notes.slice(0, 30).join('\n'), buttons: [{ id: 'ok', label: 'OK' }] });
   return added;
 }
+
+export interface SheetSprite { file: File; category: AssetCategory }
+
+/** Imports sprites cut from a sheet; each keeps its own category, all go into one folder. */
+export async function importSprites(ed: Editor, sprites: SheetSprite[], o: { folder: string; blocksLight: boolean; tileSquares: number }): Promise<number> {
+  let added = 0, last: import('../assets/asset').Asset | null = null;
+  const failed: string[] = [];
+  for (const category of new Set(sprites.map((s) => s.category))) {
+    const list = sprites.filter((s) => s.category === category);
+    const res = await ed.assets.importEntries(list.map((s) => ({ file: s.file, path: [] })), {
+      category, force: true, folder: o.folder, autoDetect: false, blocksLight: o.blocksLight, tileSquares: o.tileSquares,
+      gridSize: ed.doc.gridSize, onProgress: progress(ed, list.length),
+    });
+    added += res.added.length; failed.push(...res.failed);
+    if (res.added.length) last = res.added[res.added.length - 1];
+  }
+  if (last) { ed.dirty = true; ed.chooseAsset(last); assetPrefs.touch(last.id); ed.emit('meta'); }
+  ed.toast(failed.length ? `Imported ${added}; ${failed.length} failed (${failed[0]})` : `Imported ${added} sprite${added === 1 ? '' : 's'}`);
+  return added;
+}

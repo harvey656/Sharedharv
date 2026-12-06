@@ -52,6 +52,7 @@ export function ImportDialog() {
   const [over, setOver] = useState(false);
   const files = useRef<HTMLInputElement>(null);
   const dir = useRef<HTMLInputElement>(null);
+  const sheet = useRef<HTMLInputElement>(null);
 
   const groups = groupsOf(ui.staged);
   const active = groups.filter((g) => ui.groupCat[g.key] !== 'skip');
@@ -94,8 +95,10 @@ export function ImportDialog() {
           <div class="row center">
             <button class="btn" onClick={() => files.current?.click()}>Add files…</button>
             <button class="btn" onClick={() => dir.current?.click()}>Add folder…</button>
+            <button class="btn" onClick={() => sheet.current?.click()}>Sprite sheet…</button>
           </div>
         </div>
+        <input ref={sheet} type="file" accept="image/*" hidden onChange={(e) => { const i = e.target as HTMLInputElement; const f = i.files?.[0]; i.value = ''; if (f) uiStore.openSheet(f); }} />
         <input ref={files} type="file" accept="image/*,.zip,.json" multiple hidden onChange={fromInput(false)} />
         <input ref={(el) => { dir.current = el; el?.setAttribute('webkitdirectory', ''); }} type="file" hidden onChange={fromInput(true)} />
 
@@ -117,6 +120,9 @@ export function ImportDialog() {
                     {catOpts.map((o) => <option value={o.value}>{o.label}</option>)}
                     <option value="skip">Skip</option>
                   </select>
+                  {g.entries.length === 1 && /\.(png|webp|jpe?g|gif|bmp|avif)$/i.test(g.entries[0].file.name) && (
+                    <button class="btn" title="Slice as a sprite sheet" onClick={() => { const f = g.entries[0].file; uiStore.setStaged(ui.staged.filter((e) => groupKey(e) !== g.key)); uiStore.openSheet(f); }}>Sheet</button>
+                  )}
                   <button class="icon-btn" title="Remove" aria-label={`Remove ${g.key}`} onClick={() => uiStore.setStaged(ui.staged.filter((e) => groupKey(e) !== g.key))}><X size={13} /></button>
                 </div>
               );
@@ -133,10 +139,6 @@ export function ImportDialog() {
           <summary>More options</summary>
           <div class="form-grid">
             <Select label="Pack type" value={s.pack} options={PACK_KINDS} onChange={(v) => uiStore.patchImport({ pack: v })} />
-            <div class="row">
-              <NumField label="Slice sheet" value={s.sliceCols} min={1} max={32} onCommit={(v) => uiStore.patchImport({ sliceCols: Math.round(v) })} suffix="cols" />
-              <NumField value={s.sliceRows} min={1} max={32} onCommit={(v) => uiStore.patchImport({ sliceRows: Math.round(v) })} suffix="rows" />
-            </div>
             <label class="field"><span>Target folder</span><input class="ps-input" placeholder="e.g. My Pack/Dungeon" value={s.folder} onInput={(e) => uiStore.patchImport({ folder: (e.target as HTMLInputElement).value })} /></label>
             <label class="field"><span>Asset name (single file)</span><input class="ps-input" placeholder="optional" value={s.name} onInput={(e) => uiStore.patchImport({ name: (e.target as HTMLInputElement).value })} /></label>
           </div>

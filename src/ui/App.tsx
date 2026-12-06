@@ -9,6 +9,7 @@ import { DocTab, StatusBar } from './StatusBar';
 import { Toast } from './Toast';
 import { DropOverlay } from './DropOverlay';
 import { FloatLayer, Sidebar } from './dock/Dock';
+import { SheetDialog } from './dialogs/SheetDialog';
 import { AboutDialog, ConfirmDialog, ImportDialog, NewMapDialog, SettingsDialog, ShortcutsDialog } from './dialogs/Dialogs';
 import { ExportDialog } from './dialogs/ExportDialog';
 import { UpdateDialog } from './dialogs/UpdateDialog';
@@ -83,6 +84,7 @@ export function App({ editor }: { editor: Editor }) {
         <DropOverlay />
         {ui.dialog === 'new' && <NewMapDialog />}
         {ui.dialog === 'import' && <ImportDialog />}
+        {ui.dialog === 'sheet' && <SheetDialog />}
         {ui.dialog === 'export' && <ExportDialog />}
         {ui.dialog === 'settings' && <SettingsDialog />}
         {ui.dialog === 'shortcuts' && <ShortcutsDialog />}
