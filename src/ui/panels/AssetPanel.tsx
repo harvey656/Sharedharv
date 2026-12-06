@@ -234,6 +234,7 @@ export function AssetPanel() {
         {active && ed.assets.thumb(active) ? <img src={ed.assets.thumb(active)} alt="" /> : <div class="ph" />}
         <div class="grow aa-name">{active?.name ?? '—'}</div>
         <button class="btn-mini" disabled={!active || !ed.selection.length} onClick={() => { if (active) { ed.applyAssetToSelection(active); assetPrefs.touch(active.id); } }} title="Apply to selection">Apply</button>
+        {tab === 'fx' && active?.category === 'fx' && <button class="btn-mini" onClick={() => uiStore.openFxDefaults(active.id)} title="Edit this effect's defaults">Defaults</button>}
       </div>
     </section>
   );

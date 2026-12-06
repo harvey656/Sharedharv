@@ -316,3 +316,18 @@ kbd { background: #1c1c1e; border: 1px solid #484848; border-bottom-width: 2px; 
 .slot-item.on { border-color: var(--amber); }
 .slot-item img, .slot-item .thumb-ph { width: 100%; aspect-ratio: 1; object-fit: contain; }
 .slot-item span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* FX editor */
+.fx-editor { display: flex; flex-direction: column; gap: 6px; }
+.fx-preview { width: 100%; max-width: 240px; height: auto; border: 1px solid #3a3a3f; border-radius: 4px; align-self: center; }
+.fx-bar { gap: 6px; }
+.fx-tabs { display: flex; gap: 2px; flex-wrap: wrap; }
+.fx-tab { background: #2b2b2f; border: 1px solid #3f3f44; color: #ccc; border-radius: 3px; padding: 1px 8px; font-size: 11px; cursor: pointer; }
+.fx-tab.on { background: #3d5a80; border-color: #5a82b4; color: #fff; }
+.fx-sect { border-top: 1px solid #333338; }
+.fx-sect-h { width: 100%; text-align: left; background: none; border: 0; color: #cfcfd4; font-weight: 600; font-size: 11px; padding: 4px 0; cursor: pointer; display: flex; gap: 6px; }
+.fx-sect-b { display: flex; flex-direction: column; gap: 5px; padding-bottom: 6px; }
+.fx-row { display: flex; align-items: center; gap: 6px; }
+.fx-row .ctl.slider { flex: 1; }
+.ov-dot { background: none; border: 0; color: #e0a030; cursor: pointer; font-size: 10px; padding: 0 2px; }
+.btn-mini.on { background: #3d5a80; border-color: #5a82b4; color: #fff; }

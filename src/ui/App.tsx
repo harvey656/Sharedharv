@@ -4,6 +4,7 @@ import { EditorContext, useDevice, useUI } from './hooks';
 import { MobileShell } from './mobile/MobileApp';
 import { LibraryDialog } from './dialogs/LibraryDialog';
 import { PerfDialog } from './dialogs/PerfDialog';
+import { FxDefaultsDialog } from './dialogs/FxDefaultsDialog';
 import { initNative } from './native';
 import { MenuBar } from './MenuBar';
 import { Toolbar } from './Toolbar';
@@ -102,6 +103,7 @@ export function App({ editor }: { editor: Editor }) {
         <DiagHud />
         {ui.dialog === 'library' && <LibraryDialog />}
         {ui.dialog === 'perf' && <PerfDialog />}
+        {ui.dialog === 'fxdefaults' && <FxDefaultsDialog />}
         {ui.dialog === 'new' && <NewMapDialog />}
         {ui.dialog === 'import' && <ImportDialog />}
         {ui.dialog === 'mapgen' && <MapGenDialog />}

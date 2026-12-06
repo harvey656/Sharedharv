@@ -1,7 +1,7 @@
 import type { Asset } from './asset';
 import { mulberry32 } from './rng';
 import type { Pt } from '../core/types';
-import { FX_PRESETS, type SpriteShape } from '../core/fx';
+import { FX_PRESETS, type SpriteShape } from '../core/fx-presets';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -488,6 +488,82 @@ function spriteFor(shape: SpriteShape): HTMLCanvasElement {
       blob(32, 32, 12, 1);
       g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 3; g.beginPath(); g.arc(32, 32, 20, 0, Math.PI * 2); g.stroke();
       break;
+    case 'drop': { // a streak pointing up (the emitter orients it along the fall)
+      const gr = g.createLinearGradient(0, 4, 0, 60);
+      gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.7, 'rgba(255,255,255,0.8)'); gr.addColorStop(1, 'rgba(255,255,255,1)');
+      g.fillStyle = gr; g.beginPath(); g.moveTo(32, 4); g.lineTo(37, 54); g.quadraticCurveTo(32, 64, 27, 54); g.closePath(); g.fill();
+      break;
+    }
+    case 'flake': {
+      g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 3.4; g.lineCap = 'round';
+      for (let i = 0; i < 3; i++) { const a = (i * Math.PI) / 3; g.beginPath(); g.moveTo(32 - Math.cos(a) * 26, 32 - Math.sin(a) * 26); g.lineTo(32 + Math.cos(a) * 26, 32 + Math.sin(a) * 26); g.stroke(); }
+      blob(32, 32, 14, 0.9);
+      break;
+    }
+    case 'leaf': {
+      g.fillStyle = 'rgba(255,255,255,0.97)';
+      g.beginPath(); g.moveTo(32, 4); g.bezierCurveTo(60, 20, 56, 48, 32, 60); g.bezierCurveTo(8, 48, 4, 20, 32, 4); g.fill();
+      g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(32, 8); g.lineTo(32, 62); g.stroke();
+      break;
+    }
+    case 'star': {
+      blob(32, 32, 13, 0.9);
+      const gr = g.createLinearGradient(0, 0, 64, 0);
+      g.fillStyle = 'rgba(255,255,255,0.95)';
+      for (const rot of [0, Math.PI / 2]) {
+        g.save(); g.translate(32, 32); g.rotate(rot);
+        g.beginPath(); g.moveTo(-30, 0); g.quadraticCurveTo(0, -3, 30, 0); g.quadraticCurveTo(0, 3, -30, 0); g.fill();
+        g.restore();
+      }
+      void gr;
+      break;
+    }
+    case 'rune': {
+      g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineCap = 'round';
+      g.lineWidth = 2.4; g.beginPath(); g.arc(32, 32, 29, 0, Math.PI * 2); g.stroke();
+      g.lineWidth = 1.6; g.beginPath(); g.arc(32, 32, 22, 0, Math.PI * 2); g.stroke();
+      g.lineWidth = 2;
+      for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6, r1 = 22, r2 = 28; g.beginPath(); g.moveTo(32 + Math.cos(a) * r1, 32 + Math.sin(a) * r1); g.lineTo(32 + Math.cos(a + 0.12 * (i % 3)) * r2, 32 + Math.sin(a + 0.12 * (i % 3)) * r2); g.stroke(); }
+      g.lineWidth = 1.8; g.beginPath();
+      for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + (i * 2 * Math.PI * 2) / 5; const x = 32 + Math.cos(a) * 17, y = 32 + Math.sin(a) * 17; if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
+      g.stroke();
+      blob(32, 32, 9, 0.6);
+      break;
+    }
+    case 'bolt': { // a jagged streak lying along x
+      g.strokeStyle = 'rgba(255,255,255,0.98)'; g.lineWidth = 3.2; g.lineJoin = 'round';
+      g.beginPath(); g.moveTo(0, 32);
+      for (let x = 6; x < 60; x += 6) g.lineTo(x, 32 + (rng() - 0.5) * 22);
+      g.lineTo(64, 32); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 9; g.stroke();
+      break;
+    }
+    case 'bubble': {
+      g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 3; g.beginPath(); g.arc(32, 32, 24, 0, Math.PI * 2); g.stroke();
+      blob(32, 32, 24, 0.12);
+      g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.ellipse(22, 22, 6, 3.5, -0.7, 0, Math.PI * 2); g.fill();
+      break;
+    }
+    case 'splat': {
+      g.fillStyle = 'rgba(255,255,255,1)';
+      g.beginPath(); g.arc(32, 32, 13, 0, Math.PI * 2); g.fill();
+      for (let i = 0; i < 9; i++) { const a = rng() * Math.PI * 2, d = 12 + rng() * 14, r = 2 + rng() * 6; g.beginPath(); g.arc(32 + Math.cos(a) * d, 32 + Math.sin(a) * d, r, 0, Math.PI * 2); g.fill(); }
+      break;
+    }
+    case 'ripple': {
+      g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 2.2; g.beginPath(); g.ellipse(32, 32, 29, 29, 0, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.4)'; g.lineWidth = 1.5; g.beginPath(); g.arc(32, 32, 21, 0, Math.PI * 2); g.stroke();
+      break;
+    }
+    case 'beam': { // soft horizontal band, brightest in the middle
+      const gr = g.createLinearGradient(0, 0, 0, 64);
+      gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+      const gx = g.createLinearGradient(0, 0, 64, 0);
+      gx.addColorStop(0, 'rgba(0,0,0,0)'); gx.addColorStop(0.12, 'rgba(0,0,0,1)'); gx.addColorStop(0.88, 'rgba(0,0,0,1)'); gx.addColorStop(1, 'rgba(0,0,0,0)');
+      g.globalCompositeOperation = 'destination-in'; g.fillStyle = gx; g.fillRect(0, 0, 64, 64);
+      break;
+    }
   }
   return c;
 }
@@ -500,7 +576,7 @@ export function buildFxAssets(): Asset[] {
     g.fillStyle = '#16181d'; g.fillRect(0, 0, 64, 64);
     g.globalAlpha = Math.min(1, p.params.alpha + 0.3); g.drawImage(c, 0, 0);
     g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.6; g.fillStyle = p.params.colorA; g.fillRect(0, 0, 64, 64);
-    return { id: p.id, name: p.name, category: 'fx', folder: 'Core Effects', builtin: true, image: c, thumbUrl: t.toDataURL(), fx: p.params } satisfies Asset;
+    return { id: p.id, name: p.name, category: 'fx', folder: p.folder, builtin: true, image: c, thumbUrl: t.toDataURL(), fx: p.params } satisfies Asset;
   });
 }
 

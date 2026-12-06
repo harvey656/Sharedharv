@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { emitterParticles, fxParamsOf, FX_PRESETS } from '../src/core/fx';
+import { emitterParticles, fxParamsOf } from '../src/core/fx';
+import { FX_PRESETS } from '../src/core/fx-presets';
 import { makeEmitter, hitTest, collectScene, elementBounds } from '../src/core/elements';
 import { flicker } from '../src/core/anim';
 import { createDoc, normalizeDoc } from '../src/core/doc';

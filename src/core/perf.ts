@@ -8,12 +8,14 @@ export interface Caps {
   lighting: LightingQuality;
   importWorkers: number;
   exportSide: number; exportArea: number; animPixels: number;
+  /** Particles drawn across a whole map before auto-scale starts thinning effects. */
+  fxParticles: number;
 }
 
 const TABLE: Record<Exclude<Profile, 'auto'>, Caps> = {
-  low: { imagePixels: 16_000_000, lighting: 'low', importWorkers: 2, exportSide: 6000, exportArea: 24_000_000, animPixels: 24_000_000 },
-  balanced: { imagePixels: 32_000_000, lighting: 'medium', importWorkers: 4, exportSide: 10000, exportArea: 60_000_000, animPixels: 50_000_000 },
-  high: { imagePixels: 48_000_000, lighting: 'ultra', importWorkers: 6, exportSide: 16384, exportArea: 200_000_000, animPixels: 90_000_000 },
+  low: { imagePixels: 16_000_000, lighting: 'low', importWorkers: 2, exportSide: 6000, exportArea: 24_000_000, animPixels: 24_000_000, fxParticles: 4000 },
+  balanced: { imagePixels: 32_000_000, lighting: 'medium', importWorkers: 4, exportSide: 10000, exportArea: 60_000_000, animPixels: 50_000_000, fxParticles: 12000 },
+  high: { imagePixels: 48_000_000, lighting: 'ultra', importWorkers: 6, exportSide: 16384, exportArea: 200_000_000, animPixels: 90_000_000, fxParticles: 40000 },
 };
 const ORDER: LightingQuality[] = ['low', 'medium', 'high', 'ultra'];
 const KEY = 'dsp.perf';

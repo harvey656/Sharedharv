@@ -4,7 +4,7 @@ import type {
 import { DEG, boundsOfPoints, pointInPolygon, pointToSegmentDist, rotatePoint, type Rect } from './geometry';
 import { uid } from './ids';
 import { labelBox, labelCorners } from './labels';
-import { CUSTOM_FX as DEFAULT_FX, fxExtent } from './fx';
+import { CUSTOM_FX as DEFAULT_FX, fxFootprint, fxHit, fxLayers, fxLights } from './fx';
 import { distToPolyline, flattenPath } from './path';
 import { materialOf } from './material';
 import { PORTAL_DEFAULTS, collectCuts, cutSegment, portalBlocker, portalCorners } from './portals';
@@ -185,7 +185,10 @@ export function elementBounds(el: MapElement, assets: AssetLookup): Rect {
     }
     case 'stamp': case 'stairs': return boundsOfPoints(stampCorners(el));
     case 'light': return { x: el.x - 12, y: el.y - 12, w: 24, h: 24 };
-    case 'emitter': { const r = Math.max(fxExtent(el) * 0.5, 20); return { x: el.x - r, y: el.y - r, w: r * 2, h: r * 2 }; }
+    case 'emitter': {
+      const f = fxFootprint(el), e = Math.max(...fxLayers(el).map((l) => l.length * 0.6 + Math.abs(l.gravity ?? 0) + Math.abs(l.wind ?? 0) + l.size0 * 0.5));
+      return { x: f.x - e, y: f.y - e, w: f.w + e * 2, h: f.h + e * 2 };
+    }
   }
   void assets;
 }
@@ -202,7 +205,7 @@ export function stampCorners(el: { x: number; y: number; w: number; h: number; r
 export function hitTest(el: MapElement, wx: number, wy: number, tol = 0): boolean {
   switch (el.type) {
     case 'light': return Math.hypot(wx - el.x, wy - el.y) <= 22 + tol;
-    case 'emitter': return Math.hypot(wx - el.x, wy - el.y) <= Math.max(22, el.radius) + tol;
+    case 'emitter': return fxHit(el, wx, wy, tol);
     case 'stamp': case 'stairs': {
       const l = rotatePoint({ x: wx, y: wy }, -(el.rotation || 0) * DEG, { x: el.x, y: el.y });
       return Math.abs(l.x - el.x) <= el.w / 2 + tol && Math.abs(l.y - el.y) <= el.h / 2 + tol;
@@ -300,7 +303,7 @@ export function collectScene(doc: MapDoc, assets: AssetLookup): { occluders: Occ
       if (el.hidden) continue;
       if (el.type === 'light') { lights.push(el); continue; }
       if (el.type === 'emitter') { // fire and magic also light their surroundings
-        if (el.lightRadius > 0) lights.push({ id: el.id, type: 'light', x: el.x, y: el.y, color: el.lightColor, radius: el.lightRadius, intensity: 0.9, size: Math.max(6, el.radius * 0.6), height: 7, opacity: el.opacity } as LightEl);
+        for (const l of fxLights(el)) lights.push({ id: el.id, type: 'light', x: el.x, y: el.y, color: l.color, radius: l.radius, intensity: l.intensity, size: l.size, height: 7, opacity: el.opacity } as LightEl);
         continue;
       }
       if (el.type === 'portal') {

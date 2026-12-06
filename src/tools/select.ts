@@ -1,6 +1,7 @@
 import type { Editor } from '../core/editor';
 import type { MapElement, Pt } from '../core/types';
 import { elementBounds, findElement, pickElement, translateElement } from '../core/elements';
+import { markOv } from '../core/fx';
 import { DEG, clamp, unionRect, type Rect, nearestEdge, normalizeAngle, rectFromPoints, rectsIntersect } from '../core/geometry';
 import { constrainAngle, cursorForHandle, getHandles, hitHandle, isResizeKind, rectOf, resizeRect, type Handle, type RotRect } from './handles';
 import type { Pointer, Tool } from './types';
@@ -52,6 +53,14 @@ export function createSelectTool(): Tool {
       if (el.type === 'stamp' || el.type === 'stairs') { el.x = r.cx; el.y = r.cy; el.w = r.w; el.h = r.h; }
       else if (el.type === 'portal') { el.x = r.cx; el.y = r.cy; el.w = r.w; }
       else if (el.type === 'box' || el.type === 'wallbox') { el.x = r.cx - r.w / 2; el.y = r.cy - r.h / 2; el.w = r.w; el.h = r.h; }
+      else if (el.type === 'emitter') { el.x = r.cx; el.y = r.cy; el.aw = Math.max(8, Math.round(r.w)); el.ah = Math.max(8, Math.round(r.h)); markOv(el, 'geom', 'count'); }
+    } else if (k === 'rotate' && el.type === 'emitter') {
+      el.arot = Math.round(normalizeAngle(Math.atan2(p.raw.y - el.y, p.raw.x - el.x) / DEG + 90));
+      if (p.shift) el.arot = Math.round(el.arot / 15) * 15;
+      markOv(el, 'geom');
+    } else if (k === 'vertex' && el.type === 'emitter' && el.pts && m.handle.index !== undefined) {
+      el.pts[m.handle.index] = { x: Math.round(pt.x - el.x), y: Math.round(pt.y - el.y) };
+      markOv(el, 'geom');
     } else if (k === 'rotate' && (el.type === 'stamp' || el.type === 'label' || el.type === 'stairs')) {
       let deg = Math.atan2(p.raw.y - el.y, p.raw.x - el.x) / DEG + 90;
       if (p.shift) deg = Math.round(deg / 15) * 15;
@@ -64,11 +73,13 @@ export function createSelectTool(): Tool {
       el.points[m.handle.index] = { x: pt.x, y: pt.y };
     } else if (k === 'radius' && el.type === 'emitter') {
       el.radius = clamp(Math.round(Math.hypot(p.raw.x - el.x, p.raw.y - el.y)), 0, 2000);
+      markOv(el, 'radius');
     } else if (k === 'plume' && el.type === 'emitter') {
       el.length = clamp(Math.round(Math.hypot(p.raw.x - el.x, p.raw.y - el.y)), 0, 4000);
       let deg = Math.atan2(p.raw.y - el.y, p.raw.x - el.x) / DEG;
       if (p.shift) deg = Math.round(deg / 15) * 15;
       el.angle = Math.round(deg);
+      markOv(el, 'length', 'angle');
     } else if (k === 'radius' && el.type === 'light') {
       el.radius = clamp(Math.round(Math.hypot(p.raw.x - el.x, p.raw.y - el.y)), 20, 4000);
     }

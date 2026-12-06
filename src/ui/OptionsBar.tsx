@@ -67,6 +67,9 @@ export function OptionsBar() {
       )}
       {t === 'fx' && (
         <div class="opt-group">
+          {(['point', 'area', 'line'] as const).map((m) => <button key={m} class={`btn-mini ${o.fxMode === m ? 'on' : ''}`} aria-pressed={o.fxMode === m} title={m === 'point' ? 'Click to place' : m === 'area' ? 'Drag an area' : 'Draw a line or path'} onClick={() => set('fxMode', m)}>{m === 'point' ? 'Point' : m === 'area' ? 'Area' : 'Line'}</button>)}
+          {o.fxMode === 'area' && <button class="btn-mini" title="Area shape" onClick={() => set('fxShape', o.fxShape === 'circle' ? 'rect' : 'circle')}>{o.fxShape === 'circle' ? '○ Circle' : '▭ Rect'}</button>}
+          <button class="btn-mini" title="Cover each selected floor" disabled={!ed.selectedElements().some((e) => e.type === 'box' || e.type === 'polygon')} onClick={() => { const n = ed.fillRoomsWithFx(); if (!n) ed.toast('Select a floor first'); }}>Fill room</button>
           <Slider label="Scale" value={o.fxScale} min={0.25} max={3} step={0.25} format={(v) => `${v}×`} onCommit={(v) => set('fxScale', v)} onLive={(v) => set('fxScale', v)} width={140} />
           <Slider label="Density" value={o.fxDensity} min={0.25} max={3} step={0.25} format={(v) => `${v}×`} onCommit={(v) => set('fxDensity', v)} onLive={(v) => set('fxDensity', v)} width={140} />
         </div>

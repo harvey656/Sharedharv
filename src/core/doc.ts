@@ -1,9 +1,10 @@
 import { PORTAL_DEFAULTS } from './portals';
-import type { LightingSettings, LabelFont, BlendMode, Layer, MapDoc, MapElement, PortalKind, StairsStyle, PortalStyle, Pt, ShadowShape, Sunlight } from './types';
+import type { EmitterEl, LightingSettings, LabelFont, BlendMode, Layer, MapDoc, MapElement, PortalKind, StairsStyle, PortalStyle, Pt, ShadowShape, Sunlight } from './types';
 import { clamp } from './geometry';
 import { uid } from './ids';
 import { makeBox, makeLight, makeStamp, makeWallBox } from './elements';
 import { normalizeWorld } from './world';
+import { normalizeFxLayers, normalizeFxParams, normalizeFxPoints } from './fx';
 
 export const DEFAULT_GRID = 70;
 export const MIN_SQUARES = 4;
@@ -134,13 +135,13 @@ export function normalizeElement(raw: unknown): MapElement | null {
       return { ...base, type: 'stairs', x: num(r.x, 0), y: num(r.y, 0), rotation: num(r.rotation, 0), w: clamp(num(r.w, 140), 20, 2000), h, dir, style, steps: Math.round(clamp(num(r.steps, Math.round(h / 20)), 2, 60)), linkId: typeof r.linkId === 'string' ? r.linkId : undefined, assetId: typeof r.assetId === 'string' && r.assetId ? r.assetId : undefined };
     }
     case 'emitter': {
-      const n = (k: string, d: number, lo: number, hi: number) => clamp(num(r[k], d), lo, hi);
-      return { ...base, type: 'emitter', x: num(r.x, 0), y: num(r.y, 0), assetId: str(r.assetId, 'fx_smoke'), seed: Math.floor(num(r.seed, 1)),
-        count: Math.round(n('count', 30, 0, 2000)), radius: n('radius', 20, 0, 2000), length: n('length', 60, 0, 4000), angle: num(r.angle, -90),
-        size0: n('size0', 20, 1, 800), size1: n('size1', 20, 1, 800), alpha: n('alpha', 0.8, 0, 1), fade: n('fade', 0.8, 0, 6),
-        colorA: color(r.colorA, '#ffffff'), colorB: color(r.colorB, '#ffffff'), tint: bool(r.tint, true), blend: r.blend === 'screen' ? 'screen' : 'normal',
-        emissive: bool(r.emissive, false), orient: bool(r.orient, false), turbulence: n('turbulence', 0.5, 0, 1),
-        lightRadius: n('lightRadius', 0, 0, 2000), lightColor: color(r.lightColor, '#ff9838') };
+      const layers = normalizeFxLayers(r.layers), pts = normalizeFxPoints(r.pts);
+      const ov = Array.isArray(r.ov) ? r.ov.filter((k): k is string => typeof k === 'string').slice(0, 80) : undefined;
+      const e: EmitterEl = { ...base, type: 'emitter', x: num(r.x, 0), y: num(r.y, 0), assetId: str(r.assetId, 'fx_smoke'), seed: Math.floor(num(r.seed, 1)), ...normalizeFxParams(r) };
+      if (layers) e.layers = layers;
+      if (pts) e.pts = pts;
+      if (ov?.length) e.ov = ov;
+      return e;
     }
     case 'portal': {
       const kinds = ['door', 'double', 'window', 'arch', 'gate', 'secret', 'opening'];
@@ -215,6 +216,7 @@ export function normalizeDoc(raw: unknown): MapDoc {
   };
   const world = normalizeWorld(r.world);
   if (world) doc.world = world;
+  if (typeof r.fxScale === 'number' && r.fxScale > 0 && r.fxScale < 1) doc.fxScale = Math.round(r.fxScale * 100) / 100;
   if (!doc.layers.length) doc.layers.push(newLayer('Layer 1', ''));
   if (Array.isArray(r.levels) && r.levels.length > 1) {
     const active = clamp(Math.round(num(r.activeLevel, 0)), 0, r.levels.length - 1);

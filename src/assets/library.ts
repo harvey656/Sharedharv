@@ -1,7 +1,9 @@
 import { diag } from '../core/diag';
 import { perf } from '../core/perf';
-import type { AssetCategory, EmitterEl, Material } from '../core/types';
-import { fxParamsOf, CUSTOM_FX } from '../core/fx';
+import type { AssetCategory, EmitterEl, FxRecipe, Material } from '../core/types';
+import { CUSTOM_FX, recipeOf } from '../core/fx';
+import { FX_PRESETS } from '../core/fx-presets';
+const FX_KEY = 'fxdefaults';
 import type { AssetLookup, AssetMeta } from '../core/elements';
 import { uid } from '../core/ids';
 import type { Asset, SerializedAsset } from './asset';
@@ -312,7 +314,7 @@ export class AssetLibrary implements AssetLookup {
     g.fillStyle = '#16181d'; g.fillRect(0, 0, 64, 64);
     g.drawImage(img, 4, 4, 56, 56);
     if (el.tint) { g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.6; g.fillStyle = el.colorA; g.fillRect(0, 0, 64, 64); }
-    const meta: StoredMeta = { id: uid('custom'), name: name.trim() || 'My Effect', category: 'fx', folder: 'My Effects', fx: fxParamsOf(el) };
+    const meta: StoredMeta = { id: uid('custom'), name: name.trim() || 'My Effect', category: 'fx', folder: 'My Effects', fx: recipeOf(el) };
     const asset = this.makeCustom(meta);
     const thumb = t.toDataURL();
     this.thumbs.set(meta.id, thumb);
@@ -320,6 +322,33 @@ export class AssetLibrary implements AssetLookup {
     this.add(asset);
     void store.putAssets([{ meta, blob, thumb }]).then(() => this.fresh.delete(meta.id));
     return asset;
+  }
+
+  /** Sets an FX asset's default recipe. Built-ins keep their changes in a separate store so the factory values can come back. */
+  setFxDefaults(id: string, recipe: FxRecipe): void {
+    const a = this.byId.get(id);
+    if (!a || a.category !== 'fx') return;
+    a.fx = structuredClone(recipe);
+    if (a.builtin) {
+      this.fxOverrides[id] = structuredClone(recipe);
+      void store.kvPut(FX_KEY, this.fxOverrides);
+    } else {
+      void store.putMeta([{ id: a.id, name: a.name, category: a.category, folder: a.folder, w: a.w, h: a.h, defaultHeight: a.defaultHeight, blocksLight: a.blocksLight, shadowShape: a.shadowShape, contour: a.contour, isDoor: a.isDoor, tileSize: a.tileSize, color: a.color, radius: a.radius, lightSize: a.lightSize, fx: a.fx, material: a.material } as StoredMeta]);
+    }
+    this.changed();
+  }
+  /** Built-in effects that were edited, and the factory recipe to go back to. */
+  fxOverrides: Record<string, FxRecipe> = {};
+  fxFactory(id: string): FxRecipe | null { const p = FX_PRESETS.find((x) => x.id === id); return p ? structuredClone(p.params) : null; }
+  isFxEdited(id: string): boolean { return id in this.fxOverrides; }
+  resetFxDefaults(id: string): FxRecipe | null {
+    const f = this.fxFactory(id), a = this.byId.get(id);
+    if (!f || !a) return null;
+    delete this.fxOverrides[id];
+    void store.kvPut(FX_KEY, this.fxOverrides);
+    a.fx = f;
+    this.changed();
+    return f;
   }
 
   /** Sets an asset's default material (null clears it). Saved with the library. */
@@ -528,6 +557,8 @@ export class AssetLibrary implements AssetLookup {
       this.changed();
       await new Promise((r) => setTimeout(r, 0));
     });
+    const ov = await store.kvGet<Record<string, FxRecipe>>(FX_KEY);
+    if (ov) for (const [id, rec] of Object.entries(ov)) { const a = this.byId.get(id); if (a?.builtin && a.category === 'fx' && rec && typeof rec.count === 'number') { a.fx = rec; this.fxOverrides[id] = rec; } }
     const folders = (await store.loadFolders()) as { category: AssetCategory; path: string }[];
     for (const f of folders) if (f && typeof f.path === 'string' && !this.emptyFolders.some((e) => e.category === f.category && e.path === f.path)) this.emptyFolders.push(f);
     this.changed();

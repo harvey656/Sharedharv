@@ -5,6 +5,8 @@ import { flattenPath } from '../core/path';
 import { portalCorners } from '../core/portals';
 import { labelCorners } from '../core/labels';
 import { getHandles } from '../tools/handles';
+import { areaOf } from '../core/fx';
+import { DEG } from '../core/geometry';
 
 const ACCENT = '#3b99fc';
 
@@ -18,7 +20,18 @@ function outline(ctx: CanvasRenderingContext2D, el: MapElement, s: number) {
       ctx.rect(el.x + t, el.y + t, el.w - el.thickness, el.h - el.thickness);
       break;
     }
-    case 'emitter': ctx.arc(el.x, el.y, Math.max(8, el.radius), 0, Math.PI * 2); break;
+    case 'emitter': {
+      const area = areaOf(el);
+      if (area === 'rect') {
+        const hw = (el.aw ?? 140) / 2, hh = (el.ah ?? 140) / 2, r = (el.arot ?? 0) * DEG, c = Math.cos(r), sn = Math.sin(r);
+        [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].forEach(([px, py], i) => { const x = el.x + px * c - py * sn, y = el.y + px * sn + py * c; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+        ctx.closePath();
+      }
+      else if (area === 'line') el.pts!.forEach((p, i) => (i ? ctx.lineTo(el.x + p.x, el.y + p.y) : ctx.moveTo(el.x + p.x, el.y + p.y)));
+      else if (area === 'poly') { el.pts!.forEach((p, i) => (i ? ctx.lineTo(el.x + p.x, el.y + p.y) : ctx.moveTo(el.x + p.x, el.y + p.y))); ctx.closePath(); }
+      else ctx.arc(el.x, el.y, Math.max(8, el.radius), 0, Math.PI * 2);
+      break;
+    }
     case 'wall': ctx.moveTo(el.x1, el.y1); ctx.lineTo(el.x2, el.y2); break;
     case 'polygon': el.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); break;
     case 'wallpath': flattenPath(el.points, el.closed, el.smooth).forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); if (el.closed) ctx.closePath(); break;

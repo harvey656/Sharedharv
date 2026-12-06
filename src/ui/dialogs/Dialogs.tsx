@@ -1,12 +1,15 @@
 import { useRef, useState } from 'preact/hooks';
 import type { AssetCategory } from '../../core/types';
 import { useEditor, useUI } from '../hooks';
-import { Check, ColorField, Modal, NumField, Select } from '../controls';
+import { Check, ColorField, Modal, NumField, Select, Slider } from '../controls';
 import { uiStore } from '../ui-store';
 import { SHORTCUT_TABLE } from '../shortcuts';
 import { collectDropped } from '../../assets/importing';
 import { autoPreview, exportDungeondraft, exportPack, groupKey, groupsOf, runStaged, stageEntries } from '../importer';
 import { X } from '../icons';
+import { allElements } from '../../core/elements';
+import { fxRawCount } from '../../core/fx';
+import { perf } from '../../core/perf';
 import { PACK_KINDS } from '../../core/packs';
 import { MAX_SQUARES, MIN_SQUARES } from '../../core/doc';
 
@@ -157,7 +160,11 @@ export function SettingsDialog() {
   const [rows, setRows] = useState(d.rows);
   const [color, setColor] = useState(d.gridColor);
   const [opacity, setOpacity] = useState(Math.round(d.gridOpacity * 100));
+  const [fxPct, setFxPct] = useState(Math.round((d.fxScale ?? 1) * 100));
+  const fxTotal = allElements(d).reduce((n, e) => n + (e.type === 'emitter' ? fxRawCount(e) : 0), 0);
+  const autoFx = () => setFxPct(fxTotal <= perf.caps.fxParticles ? 100 : Math.max(2, Math.floor((perf.caps.fxParticles / fxTotal) * 100)));
   const apply = () => {
+    d.fxScale = fxPct >= 100 ? undefined : fxPct / 100;
     d.title = title.trim() || d.title;
     d.gridColor = color; d.gridOpacity = opacity / 100;
     ed.resizeMap(cols, rows);
@@ -174,6 +181,11 @@ export function SettingsDialog() {
         <div class="dim">Resizing changes the canvas only; existing elements keep their positions.</div>
         <div class="row"><ColorField label="Grid color" value={color} onLive={setColor} onCommit={setColor} />
           <NumField label="Grid opacity" value={opacity} min={0} max={100} onLive={setOpacity} onCommit={setOpacity} suffix="%" /></div>
+        <div class="row">
+          <Slider label="Effects density" value={fxPct} min={2} max={100} format={(v) => `${v}%`} onLive={setFxPct} onCommit={setFxPct} width={240} />
+          <button class="btn-mini" onClick={autoFx}>Auto-scale</button>
+          <span class="dim mono">{Math.round(fxTotal * fxPct / 100).toLocaleString()} particles</span>
+        </div>
       </div>
     </Modal>
   );

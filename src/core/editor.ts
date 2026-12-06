@@ -1,6 +1,6 @@
 import { diag } from './diag';
 import type {
-  AssetCategory, BlendMode, Layer, MapDoc, MapElement, Pt, ToolId, ToolOptions, ViewState,
+  AssetCategory, BlendMode, EmitterEl, FxRecipe, Layer, MapDoc, MapElement, Pt, ToolId, ToolOptions, ViewState,
 } from './types';
 import { createDemoDoc, createDoc, newLayer, MAX_SQUARES, MIN_SQUARES } from './doc';
 import { History } from './history';
@@ -12,6 +12,8 @@ import { uid } from './ids';
 import { AssetLibrary } from '../assets/library';
 import type { Asset } from '../assets/asset';
 import { hasMaterial } from './material';
+import { CUSTOM_FX, applyRecipe, areaSize, fxParamsOf, scaledCount } from './fx';
+import { makeEmitter } from './elements';
 import { forgetTerrain } from '../render/terrain';
 import { createTools, type Tool } from '../tools';
 
@@ -36,7 +38,7 @@ export class Editor {
   tool: ToolId = 'box';
   options: ToolOptions = {
     brushTip: 'soft', brushSize: 120, brushSoftness: 0.65, autoWall: false, wallThickness: 14,
-    defaultHeight: 5, castShadow: true, stampRotation: 0, wallMode: 'line', labelSize: 28, labelColor: '#f5f1e6', labelFont: 'serif', portalKind: 'door', portalStyle: 'wood', portalWidth: 1, portalOpen: false, portalFlip: false, stairsDir: 'up', stairsStyle: 'stone', stairsWidth: 2, stairsAsset: '', portalAsset: '', fxScale: 1, fxDensity: 1,
+    defaultHeight: 5, castShadow: true, stampRotation: 0, wallMode: 'line', labelSize: 28, labelColor: '#f5f1e6', labelFont: 'serif', portalKind: 'door', portalStyle: 'wood', portalWidth: 1, portalOpen: false, portalFlip: false, stairsDir: 'up', stairsStyle: 'stone', stairsWidth: 2, stairsAsset: '', portalAsset: '', fxScale: 1, fxDensity: 1, fxMode: 'point', fxShape: 'circle',
   };
   view: ViewState = { camX: 0, camY: 0, zoom: 0.85, showGrid: true, showLighting: true, snap: true, showBelow: true };
   selectedAsset: Record<AssetCategory, string> = { tiles: 'tile_wood', walls: 'wall_stone', objects: 'obj_table', lights: 'light_torch', fx: 'fx_fire', portals: '', stairs: '' };
@@ -339,6 +341,63 @@ export class Editor {
     this.commit();
   }
 
+  // ------------------------------------------------------------ effects
+  /** A new effect from an FX asset's defaults. `place` can reshape the area; the count keeps the asset's density over the new area. */
+  makeFx(asset: Asset, x: number, y: number, place: { area?: 'circle' | 'rect' | 'line' | 'poly'; aw?: number; ah?: number; arot?: number; radius?: number; pts?: Pt[]; angle?: number; length?: number } = {}): EmitterEl {
+    const rec: FxRecipe = asset.fx ?? CUSTOM_FX;
+    const el = makeEmitter({ x, y, assetId: asset.id, ...fxParamsOf(rec) });
+    if (rec.layers?.length) el.layers = structuredClone(rec.layers);
+    const k = this.options.fxScale, ov: string[] = [];
+    if (k !== 1) { el.radius *= k; el.length *= k; el.size0 *= k; el.size1 *= k; if (el.aw) el.aw *= k; if (el.ah) el.ah *= k; ov.push('radius', 'length', 'size0', 'size1', 'aw', 'ah'); }
+    const from = areaSize(el);
+    if (place.pts) el.pts = place.pts;
+    Object.assign(el, Object.fromEntries(Object.entries(place).filter(([key, v]) => key !== 'pts' && v !== undefined)));
+    if (place.area || place.pts || place.aw || place.ah) ov.push('geom', 'radius');
+    if (place.angle !== undefined) ov.push('angle');
+    if (place.length !== undefined) ov.push('length');
+    const to = areaSize(el);
+    let count = el.count * this.options.fxDensity;
+    if (place.area || place.aw || place.radius || place.pts) count = scaledCount(count, from, to);
+    if (this.options.fxDensity !== 1 || place.area || place.pts || place.aw || place.radius) ov.push('count');
+    el.count = Math.max(1, Math.round(count));
+    if (ov.length) el.ov = [...new Set(ov)];
+    return el;
+  }
+
+  /** Puts the selected effect over each selected floor (rectangles and polygons). */
+  fillRoomsWithFx(): number {
+    const asset = this.assets.get(this.selectedAsset.fx);
+    if (!asset) return 0;
+    let n = 0;
+    const made: EmitterEl[] = [];
+    for (const f of this.selectedElements()) {
+      if (f.type === 'box') made.push(this.makeFx(asset, f.x + f.w / 2, f.y + f.h / 2, { area: 'rect', aw: f.w, ah: f.h, arot: 0, radius: 0 }));
+      else if (f.type === 'polygon') {
+        const c = f.points.reduce((a, p) => ({ x: a.x + p.x / f.points.length, y: a.y + p.y / f.points.length }), { x: 0, y: 0 });
+        made.push(this.makeFx(asset, c.x, c.y, { area: 'poly', pts: f.points.map((p) => ({ x: p.x - c.x, y: p.y - c.y })), radius: 0 }));
+      }
+    }
+    const layer = this.activeLayer;
+    if (!made.length || !layer) return 0;
+    if (layer.locked) { this.toast('That layer is locked. Unlock it in the Layers panel.'); return 0; }
+    for (const e of made) { layer.elements.push(e); n++; }
+    this.select(made.map((e) => e.id));
+    this.commit();
+    return n;
+  }
+
+  /** Saves new defaults on an FX asset and brings placed copies along, except for the settings each one overrides. */
+  setFxDefaults(assetId: string, recipe: FxRecipe): number {
+    this.assets.setFxDefaults(assetId, recipe);
+    let n = 0;
+    const lists = this.doc.levels ? this.doc.levels.map((lv, i) => (i === this.doc.activeLevel ? this.doc.layers : lv.layers)) : [this.doc.layers];
+    for (const layers of lists) for (const l of layers) for (const el of l.elements) {
+      if (el.type === 'emitter' && el.assetId === assetId) { applyRecipe(el, recipe, true); n++; }
+    }
+    if (n) this.commit(); else this.emit('assets');
+    return n;
+  }
+
   /** Would applyAssetToSelection change anything? (Same type only.) */
   canApplyAsset(asset: Asset): boolean {
     return this.selectedElements().some((el) => {
@@ -365,7 +424,7 @@ export class Editor {
         if (asset.w && asset.h) { el.w = asset.w; el.h = asset.h; }
         el.shadowShape = 'auto';
       } else if (asset.category === 'fx' && el.type === 'emitter') {
-        el.assetId = asset.id; if (asset.fx) Object.assign(el, asset.fx); n++;
+        el.assetId = asset.id; if (asset.fx) applyRecipe(el, asset.fx, false); n++;
       } else if (asset.category === 'portals' && el.type === 'portal') { el.assetId = asset.id; n++;
       } else if (asset.category === 'stairs' && el.type === 'stairs') { el.assetId = asset.id; n++;
       } else if (asset.category === 'lights' && el.type === 'light') {

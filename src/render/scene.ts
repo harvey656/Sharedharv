@@ -4,6 +4,7 @@ import { collectScene, elevation, sortedByHeight } from '../core/elements';
 import { hexToRgba } from '../core/geometry';
 import { flicker, phaseOf } from '../core/anim';
 import { setFxCycle } from './fx';
+import { setFxScale } from '../core/fx';
 import { drawAllFx, drawAllLabels, drawElement, drawGlow, drawTopFx, drawTopLabels, layerNeedsSurface, setLabelMode, setWallCuts } from './elements';
 import { collectCuts } from '../core/portals';
 import { floorLevel } from '../core/material';
@@ -62,6 +63,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: 
   setWallCuts(collectCuts(doc));
   setLabelMode(opts.labels ?? 'all');
   setFxCycle(opts.cycle);
+  setFxScale(doc.fxScale ?? 1);
   const pass = opts.pass ?? 'full';
   const drawsArt = pass === 'full' || pass === 'base' || typeof pass === 'object';
   ctx.save();

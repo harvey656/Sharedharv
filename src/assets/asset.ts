@@ -1,4 +1,4 @@
-import type { AssetCategory, FxParams, Material, Pt, ShadowShape } from '../core/types';
+import type { AssetCategory, FxRecipe, Material, Pt, ShadowShape } from '../core/types';
 
 export type AssetImage = HTMLCanvasElement | HTMLImageElement;
 
@@ -23,7 +23,7 @@ export interface Asset {
   /** Lights. */
   color?: string; radius?: number; lightSize?: number;
   /** FX: default recipe for an emitter using this sprite. */
-  fx?: FxParams;
+  fx?: FxRecipe;
   /** Floors & walls: default transparency/blend/glow/level, inherited by every placement. */
   material?: Material;
 }
@@ -32,5 +32,5 @@ export interface Asset {
 export interface SerializedAsset {
   id: string; name: string; category: AssetCategory; folder: string; src: string;
   w?: number; h?: number; defaultHeight?: number; blocksLight?: boolean; shadowShape?: ShadowShape;
-  contour?: Pt[] | null; isDoor?: boolean; tileSize?: number; color?: string; radius?: number; lightSize?: number; fx?: FxParams; material?: Material;
+  contour?: Pt[] | null; isDoor?: boolean; tileSize?: number; color?: string; radius?: number; lightSize?: number; fx?: FxRecipe; material?: Material;
 }

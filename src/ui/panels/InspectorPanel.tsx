@@ -7,6 +7,8 @@ import { Check, ColorField, NumField, Select, Slider } from '../controls';
 import { findElement, typeLabel } from '../../core/elements';
 import { LABEL_FONTS } from '../../core/labels';
 import { MaterialGroup } from './MaterialGroup';
+import { FxEditor } from './FxEditor';
+import { applyRecipe, markOv, resetFxKey } from '../../core/fx';
 import { hasMaterial } from '../../core/material';
 import { PORTAL_DEFAULTS, PORTAL_KINDS, PORTAL_STYLES, STYLE_COLOR, portalStyleFor } from '../../core/portals';
 
@@ -112,39 +114,13 @@ export function InspectorPanel() {
           )}
           {!many && el.type === 'emitter' && (
             <>
-              <div class="row">
-                <NumField label="Count" value={el.count} min={0} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.count = Math.round(v); })} width={70} />
-                <NumField label="Area" value={Math.round(el.radius)} min={0} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.radius = v; })} width={70} />
-              </div>
-              <div class="row">
-                <NumField label="Length" value={Math.round(el.length)} min={0} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.length = v; })} width={70} />
-                <NumField label="Angle" value={Math.round(el.angle)} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.angle = v; })} width={70} suffix="°" />
-              </div>
-              <div class="row">
-                <NumField label="Size" value={Math.round(el.size0)} min={1} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.size0 = v; })} width={70} />
-                <NumField label="End" value={Math.round(el.size1)} min={1} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.size1 = v; })} width={70} />
-              </div>
-              <Slider label="Opacity" value={Math.round(el.alpha * 100)} min={0} max={100} format={(v) => `${v}%`}
-                onLive={(v) => edit((e) => { if (e.type === 'emitter') e.alpha = v / 100; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.alpha = v / 100; })} />
-              <Slider label="Fade" value={Math.round(el.fade * 50)} min={0} max={200} format={(v) => `${v}%`}
-                onLive={(v) => edit((e) => { if (e.type === 'emitter') e.fade = v / 50; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.fade = v / 50; })} />
-              <Slider label="Scatter" value={Math.round(el.turbulence * 100)} min={0} max={100} format={(v) => `${v}%`}
-                onLive={(v) => edit((e) => { if (e.type === 'emitter') e.turbulence = v / 100; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.turbulence = v / 100; })} />
-              <div class="row">
-                <Check checked={el.tint} onChange={(v) => edit((e) => { if (e.type === 'emitter') e.tint = v; })} label="Tint" />
-                {el.tint && <ColorField value={el.colorA} onLive={(v) => edit((e) => { if (e.type === 'emitter') e.colorA = v; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.colorA = v; })} />}
-                {el.tint && <ColorField value={el.colorB} onLive={(v) => edit((e) => { if (e.type === 'emitter') e.colorB = v; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.colorB = v; })} />}
-              </div>
-              <div class="row">
-                <Check checked={el.emissive} onChange={(v) => edit((e) => { if (e.type === 'emitter') e.emissive = v; })} label="Glow (above lighting)" />
-                <Check checked={el.blend === 'screen'} onChange={(v) => edit((e) => { if (e.type === 'emitter') e.blend = v ? 'screen' : 'normal'; })} label="Additive" />
-              </div>
-              <Check checked={el.orient} onChange={(v) => edit((e) => { if (e.type === 'emitter') e.orient = v; })} label="Point along drift" />
-              <Slider label="Light" value={Math.round(el.lightRadius)} min={0} max={600} step={10} format={(v) => (v ? `${v}px` : 'off')}
-                onLive={(v) => edit((e) => { if (e.type === 'emitter') e.lightRadius = v; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.lightRadius = v; })} />
-              {el.lightRadius > 0 && <ColorField label="Light colour" value={el.lightColor} onLive={(v) => edit((e) => { if (e.type === 'emitter') e.lightColor = v; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.lightColor = v; })} />}
+              <FxEditor
+                data={el} assets={ed.assets} overridden={new Set(el.ov ?? [])}
+                onEdit={(fn, keys, commit) => edit((e) => { if (e.type === 'emitter') { fn(e); markOv(e, ...keys.filter((k) => k !== 'seed')); } }, commit)}
+                onReset={(k) => { const r = ed.assets.get(el.assetId)?.fx; if (r) edit((e) => { if (e.type === 'emitter') resetFxKey(e, r, k); }); }}
+                onResetAll={() => { const r = ed.assets.get(el.assetId)?.fx; if (r) edit((e) => { if (e.type === 'emitter') applyRecipe(e, r, false); }); }}
+              />
               <SavePreset onSave={(name) => void ed.assets.savePreset(el, name).then((a) => { if (a) { ed.selectedAsset.fx = a.id; ed.dirty = true; ed.emit('assets', 'meta'); ed.toast(`Saved “${a.name}” to FX`); } })} />
-              <button class="btn-mini" onClick={() => edit((e) => { if (e.type === 'emitter') e.seed = Math.floor(Math.random() * 1e9); })}>Reroll pattern</button>
             </>
           )}
           {!many && el.type === 'stairs' && (

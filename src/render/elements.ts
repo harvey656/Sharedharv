@@ -141,7 +141,7 @@ export function drawElement(ctx: CanvasRenderingContext2D, el: MapElement, asset
     }
     case 'portal': drawPortal(ctx, el, assets.get(el.assetId ?? '')?.image); break;
     case 'stairs': drawStairs(ctx, el, assets.get(el.assetId ?? '')?.image); break;
-    case 'emitter': if (!el.emissive) drawEmitter(ctx, el, assets); break;
+    case 'emitter': drawEmitter(ctx, el, assets, undefined, 'base'); break;
     case 'label': if (!el.aboveLight) drawLabel(ctx, el, labelMode); break;
     case 'stamp': {
       const a = assets.get(el.assetId);
@@ -232,7 +232,7 @@ export function drawTopFx(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: As
     if (!layer.visible) continue;
     ctx.save();
     ctx.globalAlpha *= layer.opacity / 100;
-    for (const el of layer.elements) if (el.type === 'emitter' && el.emissive && !el.hidden) { ctx.save(); ctx.globalAlpha *= (el.opacity ?? 100) / 100; drawEmitter(ctx, el, assets); ctx.restore(); }
+    for (const el of layer.elements) if (el.type === 'emitter' && !el.hidden) { ctx.save(); ctx.globalAlpha *= (el.opacity ?? 100) / 100; drawEmitter(ctx, el, assets, undefined, 'glow'); ctx.restore(); }
     ctx.restore();
   }
 }

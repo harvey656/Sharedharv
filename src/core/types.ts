@@ -18,13 +18,42 @@ export interface FxParams {
   fade: number;          // 0 = constant opacity, higher = fades sooner
   colorA: string; colorB: string; // birth -> end tint
   tint: boolean;         // recolour the sprite (off keeps imported art as-is)
-  blend: 'normal' | 'screen';
+  blend: FxBlend;
   emissive: boolean;     // drawn after lighting so it glows in the dark
   orient: boolean;       // sprites point along the drift (flames, sparks)
   turbulence: number;    // 0..1 lateral scatter
   lightRadius: number;   // >0 also lights the area
   lightColor: string;
+  // ---- v2 (all optional; absent = the original behaviour)
+  colorM?: string;       // mid-life colour: a third gradient stop between colorA and colorB
+  gravity?: number;      // px pulled down (+) or up (-) by end of life
+  wind?: number;         // px pushed sideways (+ = right) by end of life
+  swirl?: number;        // turns around the emitter over a particle's life
+  spin?: number;         // sprite turns over life (negative = counter-clockwise)
+  speedVar?: number;     // 0..1 random variation in how far each particle travels
+  spread?: number;       // cone of drift directions, degrees
+  sizeVar?: number;      // 0..1 random size variation (default 0.3)
+  alphaVar?: number;     // 0..1 random opacity variation (default 0.4)
+  hueVar?: number;       // degrees of random colour shift per particle
+  sizeCurve?: FxCurve; alphaCurve?: FxCurve;
+  burst?: boolean;       // all particles born together and fly out (explosions) instead of a steady stream
+  flicker?: number;      // 0..1 per-particle brightness flicker
+  pulse?: number;        // 0..1 whole-effect breathing
+  sway?: number;         // degrees the plume sways side to side
+  speed?: number;        // whole loops per animation cycle (1..6)
+  phase?: number;        // 0..1 moment shown in stills (burst effects)
+  lightIntensity?: number;
+  area?: FxArea;         // where particles spawn
+  aw?: number; ah?: number; arot?: number;   // rectangle size and rotation
+  beam?: boolean;        // line areas: each particle is a streak the length of the line
 }
+export type FxBlend = 'normal' | 'screen' | 'lighter' | 'multiply' | 'overlay';
+export type FxCurve = 'linear' | 'in' | 'out' | 'bell';
+export type FxArea = 'circle' | 'rect' | 'line' | 'poly';
+/** An extra particle layer inside one effect (campfire = flame + embers + smoke). Shares the effect's position and area. */
+export type FxLayer = Omit<FxParams, 'area' | 'aw' | 'ah' | 'arot'> & { assetId: string };
+/** What an FX asset stores as its defaults. */
+export interface FxRecipe extends FxParams { layers?: FxLayer[] }
 
 /** Where a floor sits in the stack: under every layer, with its own layer, or over everything (grates, glass, decals). */
 export type FloorLevel = 'below' | 'layer' | 'above';
@@ -112,6 +141,10 @@ export interface EmitterEl extends ElementBase, FxParams {
   x: number; y: number;
   assetId: string;       // sprite (an 'fx' asset)
   seed: number;
+  pts?: Pt[];            // line / polygon areas, relative to x,y
+  layers?: FxLayer[];    // extra particle layers
+  /** Settings changed on this effect; the rest follow the asset's defaults when those change. */
+  ov?: string[];
 }
 /** Text on the map: room numbers, notes, signs. */
 export interface LabelEl extends ElementBase {
@@ -210,6 +243,8 @@ export interface MapDoc {
   sunlight: Sunlight;
   lighting: LightingSettings;
   world?: World;
+  /** Multiplies every effect's particle count (1 = as authored). */
+  fxScale?: number;
   layers: Layer[];      // layers of the ACTIVE level; index 0 = top of stack, drawn last
   levels?: Level[];     // absent on single-level maps; the entry for `activeLevel` is stale by design
   activeLevel?: number;
@@ -242,6 +277,8 @@ export interface ToolOptions {
   portalAsset: string;   // '' = drawn door/window
   fxScale: number;
   fxDensity: number;
+  fxMode: 'point' | 'area' | 'line';
+  fxShape: 'circle' | 'rect';
 }
 
 export interface ViewState {

@@ -1,6 +1,7 @@
 import type { MapElement, Pt } from '../core/types';
 import { DEG, rotatePoint } from '../core/geometry';
 import { labelBox } from '../core/labels';
+import { areaOf } from '../core/fx';
 
 export type HandleKind = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate' | 'p1' | 'p2' | 'vertex' | 'radius' | 'plume';
 
@@ -17,6 +18,7 @@ export function rectOf(el: MapElement): RotRect | null {
   if (el.type === 'box' || el.type === 'wallbox') return { cx: el.x + el.w / 2, cy: el.y + el.h / 2, w: el.w, h: el.h, rot: 0 };
   if (el.type === 'stamp' || el.type === 'stairs') return { cx: el.x, cy: el.y, w: el.w, h: el.h, rot: el.rotation || 0 };
   if (el.type === 'portal') return { cx: el.x, cy: el.y, w: el.w, h: el.thickness, rot: el.rotation || 0 };
+  if (el.type === 'emitter' && areaOf(el) === 'rect') return { cx: el.x, cy: el.y, w: el.aw ?? 140, h: el.ah ?? 140, rot: el.arot || 0 };
   return null;
 }
 
@@ -31,10 +33,11 @@ export function getHandles(el: MapElement, zoom: number): Handle[] {
       const p = rotatePoint({ x: (dx * r.w) / 2, y: (dy * r.h) / 2 }, rot);
       out.push({ kind: kind as HandleKind, x: r.cx + p.x, y: r.cy + p.y });
     }
-    if (el.type === 'stamp' || el.type === 'stairs') {
+    if (el.type === 'stamp' || el.type === 'stairs' || el.type === 'emitter') {
       const p = rotatePoint({ x: 0, y: -r.h / 2 - 28 / zoom }, rot);
       out.push({ kind: 'rotate', x: r.cx + p.x, y: r.cy + p.y });
     }
+    if (el.type === 'emitter') out.push(plume(el, zoom));
     return out;
   }
   switch (el.type) {
@@ -46,11 +49,17 @@ export function getHandles(el: MapElement, zoom: number): Handle[] {
     case 'polygon': case 'wallpath': return el.points.map((p, i) => ({ kind: 'vertex' as const, x: p.x, y: p.y, index: i }));
     case 'light': return [{ kind: 'radius', x: el.x + el.radius, y: el.y }];
     case 'emitter': {
-      const a = (el.angle * Math.PI) / 180, L = Math.max(el.length, 24 / zoom);
-      return [{ kind: 'radius', x: el.x + Math.max(el.radius, 8), y: el.y }, { kind: 'plume', x: el.x + Math.cos(a) * L, y: el.y + Math.sin(a) * L }];
+      const area = areaOf(el);
+      if (area === 'line' || area === 'poly') return [...el.pts!.map((p, i) => ({ kind: 'vertex' as const, x: el.x + p.x, y: el.y + p.y, index: i })), plume(el, zoom)];
+      return [{ kind: 'radius', x: el.x + Math.max(el.radius, 8), y: el.y }, plume(el, zoom)];
     }
     default: return [];
   }
+}
+
+function plume(el: Extract<MapElement, { type: 'emitter' }>, zoom: number): Handle {
+  const a = el.angle * DEG, L = Math.max(el.length, 24 / zoom);
+  return { kind: 'plume', x: el.x + Math.cos(a) * L, y: el.y + Math.sin(a) * L };
 }
 
 export function hitHandle(handles: Handle[], wx: number, wy: number, zoom: number, px = 8): Handle | null {
