@@ -26,7 +26,7 @@ const singleFile = {
     const styles = css.map((c) => `<style>${String(c.source)}</style>`).join('\n');
     out = out
       .replace('<head>', () => `<head>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'sha256-${hash}'; connect-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'" />`)
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'sha256-${hash}'; connect-src 'self' data: blob: https://api.github.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'" />`)
       .replace('</head>', () => `${styles}\n  </head>`)
       .replace('</body>', () => `<script type="module">${code}</script>\n  </body>`);
     html.source = out;
@@ -35,7 +35,11 @@ const singleFile = {
   },
 };
 
+import { readFileSync } from 'node:fs';
+const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version as string;
+
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(version) },
   base: './',
   plugins: [preact(), singleFile],
   build: { target: 'es2022', sourcemap: false, cssCodeSplit: false, modulePreload: false, rollupOptions: { output: { inlineDynamicImports: true } } },

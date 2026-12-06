@@ -5,6 +5,7 @@ import { uiStore } from '../ui-store';
 import { updateStore } from '../updates';
 import { saveProject } from '../actions';
 import { isNative } from '../../io/platform';
+import { APP_VERSION, checkApk, downloadApk, installApk, type ApkRelease } from '../../io/apk-update';
 
 export function UpdateDialog() {
   const ed = useEditor();
@@ -20,10 +21,8 @@ export function UpdateDialog() {
   const close = () => uiStore.close();
   let body, footer;
 
-  if (isNative()) {
-    body = <p>New Android versions are posted on GitHub Releases. Download the latest APK there and open it to update; your projects stay.</p>;
-    footer = <><button class="btn" onClick={close}>Close</button><button class="btn primary" onClick={() => { window.open('https://github.com/harvey656/Sharedharv/releases/latest', '_blank'); }}>Open releases</button></>;
-  } else if (!u || !s) {
+  if (isNative()) return <NativeUpdate />;
+  if (!u || !s) {
     body = <p>This is the web version. It is always current: reload the page to pick up a new build. Installed desktop apps update from here.</p>;
     footer = <button class="btn primary" onClick={close}>Close</button>;
   } else {
@@ -84,5 +83,42 @@ export function UpdateDialog() {
     if (s.status !== 'unavailable') body = <>{body}<Check checked={s.auto} onChange={(v) => void u.setAuto(v)} label="Check for updates automatically" /></>;
   }
 
+  return <Modal title="Software Update" width={480} onClose={close} footer={footer}>{body}</Modal>;
+}
+
+type Phase = 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error';
+
+/** Android: check GitHub Releases, download the APK and hand it to the system installer. */
+function NativeUpdate() {
+  const ed = useEditor();
+  const [phase, setPhase] = useState<Phase>('checking');
+  const [rel, setRel] = useState<ApkRelease | null>(null);
+  const [pct, setPct] = useState(0);
+  const [err, setErr] = useState('');
+  const close = () => uiStore.close();
+  const check = async () => {
+    setPhase('checking');
+    try { const r = await checkApk(); setRel(r); setPhase(r ? 'available' : 'none'); } catch (e) { setErr(e instanceof Error ? e.message : 'The update check failed.'); setPhase('error'); }
+  };
+  useEffect(() => { void check(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const get = async () => {
+    if (!rel) return;
+    setPhase('downloading'); setPct(0);
+    try { await downloadApk(rel.url, setPct); setPhase('ready'); } catch (e) { setErr(e instanceof Error ? e.message : 'The download failed.'); setPhase('error'); }
+  };
+  const install = async () => {
+    if (ed.dirty && !(await saveProject(ed, false))) return;
+    try { await installApk(); } catch (e) { setErr(String(e).includes('permission') ? 'Allow Dungeon Studio Pro to install apps in the settings screen that just opened, then come back and tap Install again.' : 'Could not start the installer.'); setPhase('error'); }
+  };
+  const head = <p class="dim">Installed version {APP_VERSION}</p>;
+  let body, footer;
+  switch (phase) {
+    case 'checking': body = <>{head}<p>Checking for updates…</p></>; footer = <button class="btn" onClick={close}>Close</button>; break;
+    case 'none': body = <>{head}<p><b>You are up to date.</b></p></>; footer = <><button class="btn" onClick={() => void check()}>Check again</button><button class="btn primary" onClick={close}>Close</button></>; break;
+    case 'available': body = <>{head}<p><b>Version {rel!.version} is available.</b></p>{rel!.notes && <pre class="notes">{rel!.notes}</pre>}</>; footer = <><button class="btn" onClick={close}>Later</button><button class="btn primary" onClick={() => void get()}>Download</button></>; break;
+    case 'downloading': body = <>{head}<p>Downloading version {rel!.version}… {pct}%</p><div class="progress"><div style={{ width: `${pct}%` }} /></div></>; footer = <button class="btn" onClick={close}>Hide</button>; break;
+    case 'ready': body = <>{head}<p><b>Version {rel!.version} is ready.</b> Your projects stay.</p>{ed.dirty && <p class="dim">Unsaved changes are saved first.</p>}</>; footer = <><button class="btn" onClick={close}>Later</button><button class="btn primary" onClick={() => void install()}>Install</button></>; break;
+    default: body = <>{head}<p class="bad-text">{err}</p></>; footer = <><button class="btn" onClick={() => rel && phase === 'error' && err.startsWith('Allow') ? void install() : void check()}>Try again</button><button class="btn primary" onClick={close}>Close</button></>;
+  }
   return <Modal title="Software Update" width={480} onClose={close} footer={footer}>{body}</Modal>;
 }

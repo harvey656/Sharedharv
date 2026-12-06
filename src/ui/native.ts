@@ -7,6 +7,7 @@ import { serializeProject } from '../io/project';
 import { uiStore } from './ui-store';
 import { mobile } from './mobile/store';
 import { guardUnsaved } from './actions';
+import { checkApk } from '../io/apk-update';
 
 /** Android shell wiring: back button, flushing work when the app is backgrounded, status bar. */
 export function initNative(ed: Editor): () => void {
@@ -24,9 +25,11 @@ export function initNative(ed: Editor): () => void {
     if (ed.selection.length) { ed.clearSelection(); return; }
     void guardUnsaved(ed, 'leave').then((ok) => { if (ok) void CapApp.exitApp(); });
   }));
+  // One quiet check shortly after launch; the dialog opens only when a newer APK exists.
+  const t = window.setTimeout(() => { void checkApk().then((r) => { if (r && !uiStore.dialog && !uiStore.confirm) uiStore.open('update'); }).catch(() => {}); }, 4000);
   const flush = () => { if (ed.dirty) void writeAutosave({ text: serializeProject(ed), dirty: true, fileName: ed.fileName, savedAt: Date.now() }); };
   subs.push(CapApp.addListener('pause', flush));
   const vis = () => { if (document.visibilityState === 'hidden') flush(); };
   document.addEventListener('visibilitychange', vis);
-  return () => { document.removeEventListener('visibilitychange', vis); subs.forEach((p) => void p.then((h) => h.remove())); };
+  return () => { clearTimeout(t); document.removeEventListener('visibilitychange', vis); subs.forEach((p) => void p.then((h) => h.remove())); };
 }
