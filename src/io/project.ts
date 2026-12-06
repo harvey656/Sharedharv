@@ -18,17 +18,19 @@ export interface ProjectFile {
 }
 
 import { stripActive } from '../core/levels';
-/**
- * Project files carry only the imported art the map actually uses; the rest of the library lives in the app.
- * `withAssets: false` (autosave) leaves art out entirely.
- */
-export function serializeProject(ed: Editor, withAssets = true): string {
+/** The map without any imported art (autosave; the art lives in the library). */
+export function serializeProject(ed: Editor): string {
+  const file: ProjectFile = { format: FORMAT_ID, version: FORMAT_VERSION, savedAt: new Date().toISOString(), doc: stripActive(ed.doc), assets: [], emptyFolders: ed.assets.emptyFolders };
+  return JSON.stringify(file);
+}
+
+/** A saveable project file: only the imported art the map actually uses travels with it; the rest stays in the library. */
+export async function serializeProjectFull(ed: Editor): Promise<string> {
   const doc = stripActive(ed.doc);
-  let used: ((a: { id: string }) => boolean) | undefined;
-  if (withAssets) { const text = JSON.stringify(doc); used = (a) => text.includes(a.id); }
+  const ids = ed.assets.usedIds(JSON.stringify(doc));
   const file: ProjectFile = {
     format: FORMAT_ID, version: FORMAT_VERSION, savedAt: new Date().toISOString(),
-    doc, assets: used ? ed.assets.serializeCustom(used) : [], emptyFolders: ed.assets.emptyFolders,
+    doc, assets: await ed.assets.serializeCustom((a) => ids.has(a.id)), emptyFolders: ed.assets.emptyFolders,
   };
   return JSON.stringify(file);
 }
@@ -62,5 +64,6 @@ export async function openProjectText(ed: Editor, text: string, name: string, to
   ed.fileName = name;
   ed.fileToken = token;
   ed.setDoc(parsed.doc, { dirty: false, fit: true });
+  void ed.assets.preloadFor(JSON.stringify(parsed.doc)); // warm the art this map uses
   return warnings;
 }

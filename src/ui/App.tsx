@@ -15,18 +15,19 @@ import { UpdateDialog } from './dialogs/UpdateDialog';
 import { initUpdates } from './updates';
 import { installShortcuts } from './shortcuts';
 import { guardUnsaved, openPath } from './actions';
-import { clearAutosave, loadLibrary, readAutosave, saveLibrary, writeAutosave } from '../io/autosave';
+import { clearAutosave, readAutosave, writeAutosave } from '../io/autosave';
 import { openProjectText, serializeProject } from '../io/project';
 import { isElectron } from '../io/platform';
-import type { AssetCategory } from '../core/types';
 
 function useSession(ed: Editor) {
   useEffect(() => { initUpdates(); }, []);
   useEffect(() => {
     const off = installShortcuts(ed);
 
-    // Recover unsaved work from the previous session.
+    // The imported-art library persists across sessions and projects; only its details load at launch.
+    // Recovery waits for it so the recovered map finds its art.
     void (async () => {
+      await ed.assets.loadStored();
       const rec = await readAutosave();
       if (!rec?.dirty) return;
       try {
@@ -39,27 +40,13 @@ function useSession(ed: Editor) {
     })();
 
     // Debounced autosave while there are unsaved changes.
-    let timer = 0, libTimer = 0, libReady = false;
-
-    // The imported-art library persists across sessions and projects; it streams in without blocking the UI.
-    void (async () => {
-      const folders = await loadLibrary(async (batch) => { await ed.assets.merge(batch, undefined, true); await new Promise((r) => setTimeout(r, 0)); });
-      await ed.assets.merge([], folders as { category: AssetCategory; path: string }[]);
-      libReady = true;
-    })();
-    const offLib = ed.assets.subscribe(() => {
-      if (!libReady) return;
-      clearTimeout(libTimer);
-      libTimer = window.setTimeout(() => void saveLibrary(ed.assets.serializeCustom(), ed.assets.emptyFolders), 1500);
-    });
+    let timer = 0;
     const offDoc = ed.on(['doc', 'meta'], () => {
       document.title = `${ed.dirty ? '● ' : ''}${ed.doc.title} — Dungeon Studio Pro`;
       window.dsp?.setDirty(ed.dirty, ed.doc.title);
       clearTimeout(timer);
       if (!ed.dirty) return;
-      timer = window.setTimeout(() => void (async () => {
-        await writeAutosave({ text: serializeProject(ed, false), dirty: ed.dirty, fileName: ed.fileName, savedAt: Date.now() });
-      })(), 1500);
+      timer = window.setTimeout(() => void writeAutosave({ text: serializeProject(ed), dirty: ed.dirty, fileName: ed.fileName, savedAt: Date.now() }), 1500);
     });
 
     const beforeUnload = (e: BeforeUnloadEvent) => { if (ed.dirty && !isElectron()) { e.preventDefault(); e.returnValue = ''; } };
@@ -68,7 +55,7 @@ function useSession(ed: Editor) {
     window.dsp?.onOpenPath((p) => void openPath(ed, p));
     window.dsp?.onBeforeClose(async () => { if (await guardUnsaved(ed, 'close')) window.dsp!.closeNow(); });
 
-    return () => { off(); offDoc(); offLib(); clearTimeout(libTimer); window.removeEventListener('beforeunload', beforeUnload); clearTimeout(timer); };
+    return () => { off(); offDoc(); window.removeEventListener('beforeunload', beforeUnload); clearTimeout(timer); };
   }, [ed]);
 }
 

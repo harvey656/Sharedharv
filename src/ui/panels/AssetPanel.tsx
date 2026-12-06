@@ -49,6 +49,7 @@ export function AssetPanel() {
   const [over, setOver] = useState(false);
   const [, setPrefsTick] = useState(0);
   useEffect(() => assetPrefs.subscribe(() => setPrefsTick((n) => n + 1)), []);
+  useEffect(() => ed.assets.onThumbs(() => setPrefsTick((n) => n + 1)), [ed]); // previews arrive after the cards are laid out
 
   // Follow the active tool: picking the wall tool shows wall assets, etc.
   useEffect(() => ed.on('tool', () => {
@@ -58,9 +59,11 @@ export function AssetPanel() {
   }), [ed]);
 
   const q = query.trim().toLowerCase();
-  const assets = ed.assets.list(tab).filter((a) => !q || a.name.toLowerCase().includes(q) || a.folder.toLowerCase().includes(q));
   const empty = ed.assets.emptyFolders.filter((f) => f.category === tab && !q).map((f) => f.path);
-  const tree = useMemo(() => buildTree(assets, empty), [assets.length, empty.join('|'), tab, q, ed.assets.version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tree = useMemo(() => {
+    const assets = ed.assets.list(tab).filter((a) => !q || a.name.toLowerCase().includes(q) || a.folder.toLowerCase().includes(q));
+    return buildTree(assets, empty);
+  }, [ed.assets.revision, empty.join('|'), tab, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const active = ed.assets.get(ed.selectedAsset[tab]);
 
   const toggle = (key: string) => setCollapsed((s) => { const n = new Set(s); if (n.has(key)) n.delete(key); else n.add(key); return n; });
@@ -88,7 +91,7 @@ export function AssetPanel() {
   const renderCard = (a: Asset) => (
     <div key={a.id} class={`asset-card ${ed.selectedAsset[a.category] === a.id ? 'selected' : ''}`}>
       <button class="asset-btn" title={a.name} onClick={() => pick(a)} data-asset={a.id}>
-        <img src={ed.assets.thumb(a)} alt="" draggable={false} decoding="async" class={a.category === 'lights' ? 'light-thumb' : ''} />
+        {(() => { const t = ed.assets.thumb(a); return t ? <img src={t} alt="" draggable={false} decoding="async" class={a.category === 'lights' ? 'light-thumb' : ''} /> : <span class="thumb-ph" />; })()}
         <span class="asset-name">{a.name}</span>
       </button>
       <button class={`asset-fav ${assetPrefs.isFav(a.id) ? 'on' : ''}`} title="Favourite" aria-label={`Favourite ${a.name}`} aria-pressed={assetPrefs.isFav(a.id)} onClick={() => assetPrefs.toggleFav(a.id)}><Star size={11} /></button>
@@ -113,6 +116,9 @@ export function AssetPanel() {
     ro.observe(el);
     return () => ro.disconnect();
   }, [recentView]);
+
+  // A new search or tab starts at the top (the old scroll position may not exist any more).
+  useEffect(() => { if (scrollRef.current) scrollRef.current.scrollTop = 0; setView((v) => (v.top === 0 ? v : { ...v, top: 0 })); }, [q, tab, recentView]);
 
   const layout = useMemo(() => {
     const out: VRow[] = [];
@@ -210,7 +216,7 @@ export function AssetPanel() {
       </div>
       )}
       <div class="active-asset">
-        {active ? <img src={ed.assets.thumb(active)} alt="" /> : <div class="ph" />}
+        {active && ed.assets.thumb(active) ? <img src={ed.assets.thumb(active)} alt="" /> : <div class="ph" />}
         <div class="grow aa-name">{active?.name ?? '—'}</div>
         <button class="btn-mini" disabled={!active || !ed.selection.length} onClick={() => { if (active) { ed.applyAssetToSelection(active); assetPrefs.touch(active.id); } }} title="Apply to selection">Apply</button>
       </div>

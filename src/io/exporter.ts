@@ -123,6 +123,8 @@ async function pdfFile(ld: MapDoc, assets: AssetLibrary, s: ExportSettings, stem
 /** Renders everything the settings ask for. Several files are returned when levels or passes multiply. */
 export async function buildExport(doc: MapDoc, assets: AssetLibrary, s: ExportSettings, levels: number[], say: Progress): Promise<OutFile[]> {
   const out: OutFile[] = [];
+  say('Loading art…');
+  await assets.preloadFor(JSON.stringify(doc)); // imported art loads on demand; exporting draws synchronously
   const multi = levelCount(doc) > 1;
   for (const i of levels) {
     const ld = levelDoc(doc, i);

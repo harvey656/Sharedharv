@@ -267,3 +267,4 @@ kbd { background: #1c1c1e; border: 1px solid #484848; border-bottom-width: 2px; 
 .vrow.tree-row { align-items: center; }
 .vrow.asset-grid { padding: 0 8px 0 0; align-content: start; }
 .asset-card { height: var(--ch, auto); overflow: hidden; }
+.thumb-ph { width: 100%; aspect-ratio: 1; background: #151516; border-radius: 2px; }

@@ -18,7 +18,7 @@ export function NewMapDialog() {
   const [rows, setRows] = useState(16);
   const [grid, setGrid] = useState(70);
   const [fill, setFill] = useState('tile_cobble');
-  const fills = [{ value: 'none', label: 'Empty (transparent)' }, ...ed.assets.list('tiles').map((a) => ({ value: a.id, label: a.name }))];
+  const fills = [{ value: 'none', label: 'Empty (transparent)' }, ...ed.assets.list('tiles').slice(0, 300).map((a) => ({ value: a.id, label: a.name }))];
   const create = () => {
     ed.newDocument({ title, cols, rows, gridSize: grid, baseFill: fill === 'none' ? null : fill });
     uiStore.close();

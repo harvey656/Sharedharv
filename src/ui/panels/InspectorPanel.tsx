@@ -140,7 +140,7 @@ export function InspectorPanel() {
               <Slider label="Light" value={Math.round(el.lightRadius)} min={0} max={600} step={10} format={(v) => (v ? `${v}px` : 'off')}
                 onLive={(v) => edit((e) => { if (e.type === 'emitter') e.lightRadius = v; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.lightRadius = v; })} />
               {el.lightRadius > 0 && <ColorField label="Light colour" value={el.lightColor} onLive={(v) => edit((e) => { if (e.type === 'emitter') e.lightColor = v; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.lightColor = v; })} />}
-              <SavePreset onSave={(name) => { const a = ed.assets.savePreset(el, name); if (a) { ed.selectedAsset.fx = a.id; ed.dirty = true; ed.emit('assets', 'meta'); ed.toast(`Saved “${a.name}” to FX`); } }} />
+              <SavePreset onSave={(name) => void ed.assets.savePreset(el, name).then((a) => { if (a) { ed.selectedAsset.fx = a.id; ed.dirty = true; ed.emit('assets', 'meta'); ed.toast(`Saved “${a.name}” to FX`); } })} />
               <button class="btn-mini" onClick={() => edit((e) => { if (e.type === 'emitter') e.seed = Math.floor(Math.random() * 1e9); })}>Reroll pattern</button>
             </>
           )}

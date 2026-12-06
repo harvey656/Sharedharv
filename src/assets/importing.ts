@@ -30,15 +30,15 @@ export function detectCategory(segments: string[], fallback: AssetCategory, auto
 }
 
 /** Small preview for the library grid, so thousands of assets never decode their full-size art just to be listed. */
-export function makeThumb(img: CanvasImageSource & { naturalWidth?: number; naturalHeight?: number }, size = 112): string {
-  const w = img.naturalWidth || (img as HTMLCanvasElement).width || size, h = img.naturalHeight || (img as HTMLCanvasElement).height || size;
+export function makeThumb(img: CanvasImageSource & { naturalWidth?: number; naturalHeight?: number; width?: number; height?: number }, size = 112, w0?: number, h0?: number): string {
+  const w = w0 || img.naturalWidth || (img.width as number) || size, h = h0 || img.naturalHeight || (img.height as number) || size;
   const k = Math.min(1, size / Math.max(w, h));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
   const g = c.getContext('2d')!;
   g.imageSmoothingQuality = 'high';
   g.drawImage(img, 0, 0, c.width, c.height);
-  return c.toDataURL('image/webp', 0.85);
+  return c.toDataURL('image/webp', 0.8);
 }
 
 export const prettify = (s: string) => s.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -88,7 +88,7 @@ export async function traceContourFromBlob(file: Blob, nw: number, nh: number, r
   } catch { return null; }
 }
 
-function traceFrom(src: CanvasImageSource, w: number, h: number, rays: number): Pt[] | null {
+export function traceFrom(src: CanvasImageSource, w: number, h: number, rays: number): Pt[] | null {
   try {
     const c = document.createElement('canvas');
     c.width = w; c.height = h;

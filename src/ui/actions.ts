@@ -1,6 +1,6 @@
 import type { Editor } from '../core/editor';
 import { clearAutosave } from '../io/autosave';
-import { openProjectText, serializeProject } from '../io/project';
+import { openProjectText, serializeProjectFull } from '../io/project';
 import { openProjectFile, readProjectPath, saveProjectFile } from '../io/platform';
 import { safeName } from '../io/export';
 import { uiStore } from './ui-store';
@@ -25,7 +25,7 @@ export async function guardUnsaved(ed: Editor, verb = 'continue'): Promise<boole
 
 export async function saveProject(ed: Editor, saveAs: boolean): Promise<boolean> {
   try {
-    const res = await saveProjectFile(serializeProject(ed), safeName(ed.doc.title), ed.fileToken, saveAs || !ed.fileName);
+    const res = await saveProjectFile(await serializeProjectFull(ed), safeName(ed.doc.title), ed.fileToken, saveAs || !ed.fileName);
     if (!res) return false;
     ed.fileName = res.name; ed.fileToken = res.token;
     ed.dirty = false;

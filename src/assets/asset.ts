@@ -24,8 +24,6 @@ export interface Asset {
   color?: string; radius?: number; lightSize?: number;
   /** FX: default recipe for an emitter using this sprite. */
   fx?: FxParams;
-  /** Imported assets keep their source data URL so projects are self-contained. */
-  src?: string;
 }
 
 /** The JSON form stored inside .dps files. */
