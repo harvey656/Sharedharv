@@ -6,6 +6,8 @@ import { useEditor, useTopics } from '../hooks';
 import { Check, ColorField, NumField, Select, Slider } from '../controls';
 import { findElement, typeLabel } from '../../core/elements';
 import { LABEL_FONTS } from '../../core/labels';
+import { MaterialGroup } from './MaterialGroup';
+import { hasMaterial } from '../../core/material';
 import { PORTAL_DEFAULTS, PORTAL_KINDS, PORTAL_STYLES, STYLE_COLOR, portalStyleFor } from '../../core/portals';
 
 const SHAPES: { value: ShadowShape; label: string }[] = [
@@ -208,6 +210,8 @@ export function InspectorPanel() {
             onLive={(v) => edit((e) => { e.opacity = v; }, false)} onCommit={(v) => edit((e) => { e.opacity = v; })} />
           {el.type !== 'label' && <Slider label="Elevation" value={el.height} min={0} max={30} step={0.5} format={(v) => `${v} ft`}
             onLive={(v) => edit((e) => { e.height = v; }, false)} onCommit={(v) => edit((e) => { e.height = v; })} />}
+
+          {!many && hasMaterial(el) && <MaterialGroup el={el} edit={edit} />}
 
           {el.type === 'light' && !many && (
             <div class="group">

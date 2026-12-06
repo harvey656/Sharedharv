@@ -1,11 +1,12 @@
 import type {
-  BoxEl, Layer, LabelEl, LightEl, MapDoc, MapElement, PortalEl, StairsEl, EmitterEl, FxParams, Pt, PolygonEl, ShadowShape, StampEl, TerrainEl, WallBoxEl, WallEl, WallPathEl,
+  Material, BoxEl, Layer, LabelEl, LightEl, MapDoc, MapElement, PortalEl, StairsEl, EmitterEl, FxParams, Pt, PolygonEl, ShadowShape, StampEl, TerrainEl, WallBoxEl, WallEl, WallPathEl,
 } from './types';
 import { DEG, boundsOfPoints, pointInPolygon, pointToSegmentDist, rotatePoint, type Rect } from './geometry';
 import { uid } from './ids';
 import { labelBox, labelCorners } from './labels';
 import { CUSTOM_FX as DEFAULT_FX, fxExtent } from './fx';
 import { distToPolyline, flattenPath } from './path';
+import { materialOf } from './material';
 import { PORTAL_DEFAULTS, collectCuts, cutSegment, portalBlocker, portalCorners } from './portals';
 
 /** What the core needs to know about an asset (kept tiny so core stays DOM-free and testable). */
@@ -14,6 +15,7 @@ export interface AssetMeta {
   shadowShape?: ShadowShape;
   contour?: Pt[] | null;
   isDoor?: boolean;
+  material?: Material;
 }
 export interface AssetLookup { get(id: string): AssetMeta | undefined }
 
@@ -266,6 +268,7 @@ export interface OccluderPath {
 /** Light-blocking geometry as polylines (used for VTT export). */
 export function occluderPaths(el: MapElement, assets: AssetLookup): OccluderPath[] {
   if (el.hidden || el.type === 'light' || !el.blocksLight) return [];
+  if (materialOf(el, assets).passLight) return []; // bars, glass: light and sight go through
   const h = elevation(el);
   if (h <= 0) return [];
   const o = el.id;

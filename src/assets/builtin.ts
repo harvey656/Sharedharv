@@ -172,6 +172,15 @@ export function buildTileTextures(): { id: string; name: string; folder: string;
         });
       }
     }, 6));
+  add('tile_grate', 'Iron Grate', 'Core Dungeon Floors', 'tiles',
+    (() => {
+      const [cv, c] = canvas(S, S);
+      c.strokeStyle = '#2a2d33'; c.lineWidth = 7; c.lineCap = 'round';
+      for (let i = 0; i < 4; i++) { const p = 17.5 + i * 35; c.beginPath(); c.moveTo(p, 0); c.lineTo(p, S); c.stroke(); c.beginPath(); c.moveTo(0, p); c.lineTo(S, p); c.stroke(); }
+      c.strokeStyle = '#6b7079'; c.lineWidth = 2;
+      for (let i = 0; i < 4; i++) { const p = 17.5 + i * 35; c.beginPath(); c.moveTo(p - 1.5, 0); c.lineTo(p - 1.5, S); c.stroke(); c.beginPath(); c.moveTo(0, p - 1.5); c.lineTo(S, p - 1.5); c.stroke(); }
+      return cv;
+    })());
   add('tile_sand', 'Desert Sand', 'Wilderness & Caverns', 'tiles',
     tile(18, S, (c, s, rng) => {
       c.fillStyle = '#c9a96a'; c.fillRect(0, 0, s, s);
@@ -424,6 +433,8 @@ export function buildTileAssets(): Asset[] {
     id: t.id, name: t.name, category: t.category, folder: t.folder, builtin: true,
     image: t.canvas, tileSize: t.canvas.width, thumbUrl: thumb(t.canvas),
     defaultHeight: t.category === 'walls' ? 10 : 0,
+    ...(t.id === 'tile_grate' ? { material: { level: 'above' as const, passLight: true } } : {}),
+    ...(t.id === 'tile_lava' ? { material: { glow: 45 } } : {}),
   }));
 }
 

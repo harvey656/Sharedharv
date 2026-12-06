@@ -1,4 +1,4 @@
-import type { AssetCategory, EmitterEl } from '../core/types';
+import type { AssetCategory, EmitterEl, Material } from '../core/types';
 import { fxParamsOf, CUSTOM_FX } from '../core/fx';
 import type { AssetLookup, AssetMeta } from '../core/elements';
 import { uid } from '../core/ids';
@@ -9,7 +9,7 @@ import { detectCategory, makeThumb, mimeFor, prettify, readAsDataURL, traceFrom,
 import * as store from './store';
 import type { StoredMeta } from './store';
 
-const META_KEYS = ['name', 'w', 'h', 'defaultHeight', 'blocksLight', 'shadowShape', 'contour', 'isDoor', 'tileSize', 'color', 'radius', 'lightSize', 'fx'] as const;
+const META_KEYS = ['name', 'w', 'h', 'defaultHeight', 'blocksLight', 'shadowShape', 'contour', 'isDoor', 'tileSize', 'color', 'radius', 'lightSize', 'fx', 'material'] as const;
 function applyMeta(asset: Asset, meta: Record<string, unknown>): void {
   for (const k of META_KEYS) if (meta[k] !== undefined && meta[k] !== null) (asset as unknown as Record<string, unknown>)[k] = meta[k];
 }
@@ -282,6 +282,17 @@ export class AssetLibrary implements AssetLookup {
     return asset;
   }
 
+  /** Sets an asset's default material (null clears it). Saved with the library. */
+  setMaterial(id: string, m: Material | null): void {
+    const a = this.byId.get(id);
+    if (!a) return;
+    a.material = m && Object.keys(m).length ? m : undefined;
+    if (!a.builtin) {
+      void store.putMeta([{ id: a.id, name: a.name, category: a.category, folder: a.folder, w: a.w, h: a.h, defaultHeight: a.defaultHeight, blocksLight: a.blocksLight, shadowShape: a.shadowShape, contour: a.contour, isDoor: a.isDoor, tileSize: a.tileSize, color: a.color, radius: a.radius, lightSize: a.lightSize, fx: a.fx, material: a.material } as StoredMeta]);
+    }
+    this.changed();
+  }
+
   remove(id: string): void {
     const a = this.byId.get(id);
     if (!a || a.builtin) return;
@@ -410,7 +421,7 @@ export class AssetLibrary implements AssetLookup {
       for (let n = 2; used.has(path.toLowerCase()); n++) path = `${dir}/${safe(a.name)} ${n}.${ext}`;
       used.add(path.toLowerCase());
       files.push({ path, data });
-      assets.push({ path, name: a.name, category: a.category, folder: a.folder, w: a.w, h: a.h, defaultHeight: a.defaultHeight, blocksLight: a.blocksLight, shadowShape: a.shadowShape, contour: a.contour, isDoor: a.isDoor, tileSize: a.tileSize, color: a.color, radius: a.radius, lightSize: a.lightSize, fx: a.fx });
+      assets.push({ path, name: a.name, category: a.category, folder: a.folder, w: a.w, h: a.h, defaultHeight: a.defaultHeight, blocksLight: a.blocksLight, shadowShape: a.shadowShape, contour: a.contour, isDoor: a.isDoor, tileSize: a.tileSize, color: a.color, radius: a.radius, lightSize: a.lightSize, fx: a.fx, material: a.material });
     }
     const manifest = JSON.stringify({ format: 'dungeon-studio-pack', version: 1, name, assets }, null, 1);
     files.push({ path: 'pack.json', data: new TextEncoder().encode(manifest) });
@@ -460,7 +471,7 @@ export class AssetLibrary implements AssetLookup {
       out.push({
         id: a.id, name: a.name, category: a.category, folder: a.folder, src: await readAsDataURL(blob),
         w: a.w, h: a.h, defaultHeight: a.defaultHeight, blocksLight: a.blocksLight, shadowShape: a.shadowShape,
-        contour: a.contour, isDoor: a.isDoor, tileSize: a.tileSize, color: a.color, radius: a.radius, lightSize: a.lightSize, fx: a.fx,
+        contour: a.contour, isDoor: a.isDoor, tileSize: a.tileSize, color: a.color, radius: a.radius, lightSize: a.lightSize, fx: a.fx, material: a.material,
       });
     }
     return out;

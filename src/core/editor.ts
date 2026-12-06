@@ -10,6 +10,7 @@ import { collectLines, nearest, rectProbes, type Guides } from './snap';
 import { uid } from './ids';
 import { AssetLibrary } from '../assets/library';
 import type { Asset } from '../assets/asset';
+import { hasMaterial } from './material';
 import { forgetTerrain } from '../render/terrain';
 import { createTools, type Tool } from '../tools';
 
@@ -188,6 +189,8 @@ export class Editor {
     const layer = this.doc.layers.find((l) => l.id === layerId);
     if (!layer) return null;
     if (layer.locked) { this.toast('That layer is locked. Unlock it in the Layers panel.'); return null; }
+    const defaults = 'assetId' in el && el.assetId ? this.assets.get(el.assetId)?.material : undefined;
+    if (defaults?.opacity !== undefined && hasMaterial(el) && el.opacity === 100) el.opacity = defaults.opacity; // art that is see-through by default
     layer.elements.push(el);
     if (select) this.select([el.id]);
     this.commit();

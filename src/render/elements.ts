@@ -1,7 +1,7 @@
 import type { Layer, MapDoc, MapElement, PortalEl } from '../core/types';
 import type { AssetLibrary } from '../assets/library';
 import { DEG } from '../core/geometry';
-import { elevation, elementBounds, hasWallStroke } from '../core/elements';
+import { elevation, elementBounds, hasWallStroke, sortedByHeight } from '../core/elements';
 import { flattenPath } from '../core/path';
 import { portalCorners } from '../core/portals';
 import { rectsIntersect, boundsOfPoints } from '../core/geometry';
@@ -11,6 +11,7 @@ import { drawEmitter } from './fx';
 import { drawLabel, type LabelMode } from './label';
 import { drawTerrain } from './terrain';
 import { scaleOf } from './surface';
+import { hasMaterial, materialOf } from '../core/material';
 
 const FALLBACK_FLOOR = '#3d4047';
 const FALLBACK_WALL = '#222428';
@@ -71,11 +72,16 @@ function placeholder(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.strokeRect(-w / 2, -h / 2, w, h);
 }
 
-export function drawElement(ctx: CanvasRenderingContext2D, el: MapElement, assets: AssetLibrary): void {
+export function drawElement(ctx: CanvasRenderingContext2D, el: MapElement, assets: AssetLibrary, glow = false): void {
   if (el.hidden || el.type === 'light') return;
   ctx.save();
   ctx.globalAlpha *= (el.opacity ?? 100) / 100;
-  applyDropShadow(ctx, el);
+  if (hasMaterial(el)) {
+    const m = materialOf(el, assets);
+    if (glow) { ctx.globalAlpha *= (m.glow ?? 0) / 100; ctx.globalCompositeOperation = 'screen'; } // self-lit pass, after lighting
+    else if (m.blend && m.blend !== 'source-over') ctx.globalCompositeOperation = m.blend;
+  }
+  if (!glow) applyDropShadow(ctx, el);
 
   switch (el.type) {
     case 'box': {
@@ -245,4 +251,19 @@ export function drawTopLabels(ctx: CanvasRenderingContext2D, doc: MapDoc): void 
 
 export function layerNeedsSurface(layer: Layer): boolean {
   return layer.opacity < 100 || layer.blendMode !== 'source-over';
+}
+
+/** Self-lit floors and walls (lava, glowing runes) drawn again after lighting so the dark does not swallow them. */
+export function drawGlow(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: AssetLibrary): void {
+  for (let l = doc.layers.length - 1; l >= 0; l--) {
+    const layer = doc.layers[l];
+    if (!layer.visible) continue;
+    let any = false;
+    for (const el of layer.elements) if (!el.hidden && hasMaterial(el) && (materialOf(el, assets).glow ?? 0) > 0) { any = true; break; }
+    if (!any) continue;
+    ctx.save();
+    ctx.globalAlpha *= layer.opacity / 100;
+    for (const el of sortedByHeight(layer.elements)) if (!el.hidden && hasMaterial(el) && (materialOf(el, assets).glow ?? 0) > 0) drawElement(ctx, el, assets, true);
+    ctx.restore();
+  }
 }

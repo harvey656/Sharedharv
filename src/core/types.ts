@@ -26,6 +26,17 @@ export interface FxParams {
   lightColor: string;
 }
 
+/** Where a floor sits in the stack: under every layer, with its own layer, or over everything (grates, glass, decals). */
+export type FloorLevel = 'below' | 'layer' | 'above';
+/** How a floor or wall looks and behaves beyond its art. Assets carry defaults; a placed element can override any field. */
+export interface Material {
+  opacity?: number;        // 0..100, applied to new placements of the asset
+  blend?: BlendMode;
+  glow?: number;           // 0..100: self-lit, drawn again after lighting
+  passLight?: boolean;     // walls: light and line of sight pass through (bars, glass)
+  level?: FloorLevel;      // floors only
+}
+
 interface ElementBase {
   id: string;
   name?: string;
@@ -35,6 +46,7 @@ interface ElementBase {
   dropShadow: boolean;    // soft contact shadow under the element
   shadowBlur: number;
   blocksLight: boolean;   // acts as an occluder for dynamic lights and sun
+  mat?: Material;         // per-element overrides of the asset's material
 }
 
 export interface BoxEl extends ElementBase {

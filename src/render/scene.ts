@@ -1,11 +1,12 @@
 import type { LightingQuality, MapDoc, MapElement } from '../core/types';
 import type { AssetLibrary } from '../assets/library';
-import { collectScene, sortedByHeight } from '../core/elements';
+import { collectScene, elevation, sortedByHeight } from '../core/elements';
 import { hexToRgba } from '../core/geometry';
 import { flicker, phaseOf } from '../core/anim';
 import { setFxCycle } from './fx';
-import { drawAllFx, drawAllLabels, drawElement, drawTopFx, drawTopLabels, layerNeedsSurface, setLabelMode, setWallCuts } from './elements';
+import { drawAllFx, drawAllLabels, drawElement, drawGlow, drawTopFx, drawTopLabels, layerNeedsSurface, setLabelMode, setWallCuts } from './elements';
 import { collectCuts } from '../core/portals';
+import { floorLevel } from '../core/material';
 import { renderLighting } from './lighting';
 import { blitSurface, getSurface, scaleOf } from './surface';
 
@@ -33,6 +34,9 @@ export interface SceneOptions {
   /** A not-yet-committed element shown while drawing. */
   preview?: { layerId: string; el: MapElement } | null;
 }
+
+/** Draw order for deferred floors: lower elevation first, otherwise as listed. */
+const sortedPairs = (list: [MapElement, number][]) => list.map((p, i) => ({ p, i })).sort((a, b) => elevation(a.p[0]) - elevation(b.p[0]) || a.i - b.i).map((x) => x.p);
 
 export function drawGrid(ctx: CanvasRenderingContext2D, doc: MapDoc) {
   const w = doc.cols * doc.gridSize, h = doc.rows * doc.gridSize;
@@ -93,6 +97,21 @@ export function renderScene(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: 
     setWallCuts(collectCuts(doc));
   }
 
+  // Floors set to "below" / "above" are drawn under / over every layer; the rest stay with their layer.
+  const stacked: { below: [MapElement, number][]; above: [MapElement, number][] } = { below: [], above: [] };
+  for (let l = doc.layers.length - 1; l >= 0 && drawsArt; l--) {
+    const layer = doc.layers[l];
+    if (!layer.visible || (typeof pass === 'object' && layer.group !== pass.group)) continue;
+    for (const el of layer.elements) {
+      const lv = floorLevel(el, assets);
+      if (lv !== 'layer') stacked[lv].push([el, layer.opacity / 100]);
+    }
+  }
+  const drawStacked = (list: [MapElement, number][]) => {
+    for (const [el, op] of sortedPairs(list)) { ctx.save(); ctx.globalAlpha *= op; drawElement(ctx, el, assets); ctx.restore(); }
+  };
+  drawStacked(stacked.below);
+
   for (let l = doc.layers.length - 1; l >= 0 && drawsArt; l--) {
     const layer = doc.layers[l];
     if (!layer.visible) continue;
@@ -101,11 +120,12 @@ export function renderScene(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: 
     const surf = grouped ? getSurface('layer', ctx) : null;
     const target = surf ? surf.ctx : ctx;
     if (!grouped) { ctx.save(); }
-    for (const el of sortedByHeight(layer.elements)) drawElement(target, el, assets);
+    for (const el of sortedByHeight(layer.elements)) if (floorLevel(el, assets) === 'layer') drawElement(target, el, assets);
     if (opts.preview && opts.preview.layerId === layer.id) drawElement(target, opts.preview.el, assets);
     if (surf) blitSurface(ctx, surf, layer.opacity / 100, layer.blendMode);
     else ctx.restore();
   }
+  drawStacked(stacked.above);
 
   if ((pass === 'full' && opts.showLighting) || pass === 'lightmap') {
     const scene = collectScene(doc, assets);
@@ -115,8 +135,8 @@ export function renderScene(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: 
       : scene.lights;
     renderLighting(ctx, doc, assets, lights, scene.occluders, opts.live ?? opts.backdrop, opts.lightingQuality);
   }
-  if (pass === 'full') drawTopFx(ctx, doc, assets);
-  if (pass === 'effects') drawAllFx(ctx, doc, assets);
+  if (pass === 'full') { drawGlow(ctx, doc, assets); drawTopFx(ctx, doc, assets); }
+  if (pass === 'effects') { drawAllFx(ctx, doc, assets); drawGlow(ctx, doc, assets); }
   if (pass === 'labels') drawAllLabels(ctx, doc);
   if ((pass === 'full' && opts.showGrid) || pass === 'grid') drawGrid(ctx, doc);
   if (pass === 'full' && (opts.labels ?? 'all') !== 'none') drawTopLabels(ctx, doc);
