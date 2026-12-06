@@ -38,8 +38,12 @@ const sb = await box('.statusbar');
 ok(Math.abs(sb.y + sb.height - 900) < 1.5, 'status bar sits at the bottom edge');
 ok((await page.$$('.dock-group')).length === 3, 'three panel groups by default');
 
+// --- World shares a group with Properties by default; park it with Layers first
+const strip = await page.locator('.dock-group').nth(2).locator('.dock-tabs').boundingBox();
+await drag(tab('World'), { x: strip.x + 150, y: strip.y + 12 });
+ok((await page.$$('.dock-group')).length === 3 && (await names('.dock-tab')).includes('World'), 'World tab can be moved to another group');
 // --- merge: drag Properties onto the Layers tab strip
-const lt = await page.locator('.dock-group').nth(2).locator('.dock-tabs').boundingBox();
+const lt =await page.locator('.dock-group').nth(2).locator('.dock-tabs').boundingBox();
 await drag(tab('Properties'), { x: lt.x + 150, y: lt.y + 12 });
 ok((await page.$$('.dock-group')).length === 2, 'dropping on a tab strip merges into tabs');
 ok((await names('.dock-tab')).join(',').includes('Layers,Properties') || (await names('.dock-tab')).join(',').includes('Properties'), 'merged group shows both tabs');

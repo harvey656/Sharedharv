@@ -1,12 +1,12 @@
 /** Pure layout model for the dockable side panels (no DOM, fully unit-tested). */
-export type PanelId = 'assets' | 'inspector' | 'layers';
-export const PANEL_IDS: PanelId[] = ['assets', 'inspector', 'layers'];
-export const PANEL_TITLES: Record<PanelId, string> = { assets: 'Assets', inspector: 'Properties', layers: 'Layers' };
+export type PanelId = 'assets' | 'inspector' | 'layers' | 'world';
+export const PANEL_IDS: PanelId[] = ['assets', 'inspector', 'layers', 'world'];
+export const PANEL_TITLES: Record<PanelId, string> = { assets: 'Assets', inspector: 'Properties', layers: 'Layers', world: 'World' };
 export type Side = 'left' | 'right';
 
 export interface Group { id: string; tabs: PanelId[]; active: PanelId; weight: number }
 export interface Floating extends Group { x: number; y: number; w: number; h: number }
-export interface Layout { left: Group[]; right: Group[]; floats: Floating[]; leftW: number; rightW: number }
+export interface Layout { left: Group[]; right: Group[]; floats: Floating[]; leftW: number; rightW: number; /** Layout schema: 2 added the World panel. */ v?: number }
 
 /** Where a dragged panel (or whole group) can land. */
 export type DropTarget =
@@ -23,8 +23,8 @@ const mk = (tabs: PanelId[], weight = 1): Group => ({ id: gid(), tabs, active: t
 
 export function defaultLayout(): Layout {
   return {
-    left: [], leftW: 280, rightW: 310,
-    right: [mk(['assets'], 3), mk(['inspector'], 1.2), mk(['layers'], 2)],
+    left: [], leftW: 280, rightW: 310, v: 2,
+    right: [mk(['assets'], 2.6), mk(['inspector', 'world'], 2.4), mk(['layers'], 1.6)],
     floats: [],
   };
 }
@@ -181,5 +181,11 @@ export function normalizeLayout(raw: unknown): Layout {
     floats.push({ ...g, x: num(o.x, 80), y: num(o.y, 80), w: Math.max(FLOAT_MIN.w, num(o.w, 300)), h: Math.max(FLOAT_MIN.h, num(o.h, 400)) });
   }
   if (!left.length && !right.length && !floats.length && !Array.isArray(r.right)) return def;
-  return { left, right, floats, leftW: clamp(num(r.leftW, def.leftW), MIN_SIDE_W, MAX_SIDE_W), rightW: clamp(num(r.rightW, def.rightW), MIN_SIDE_W, MAX_SIDE_W) };
+  const out: Layout = { left, right, floats, v: 2, leftW: clamp(num(r.leftW, def.leftW), MIN_SIDE_W, MAX_SIDE_W), rightW: clamp(num(r.rightW, def.rightW), MIN_SIDE_W, MAX_SIDE_W) };
+  // layouts saved before the World panel existed: give it a tab next to Properties
+  if ((r.v ?? 1) < 2 && !seen.has('world')) {
+    const home = allGroups(out).find((g) => g.tabs.includes('inspector')) ?? out.right[0] ?? out.left[0] ?? out.floats[0];
+    if (home) home.tabs.push('world'); // a layout with everything hidden stays that way
+  }
+  return out;
 }

@@ -3,7 +3,7 @@ import {
   defaultLayout, floatPanels, groupOf, hidePanel, isVisible, moveFloat, normalizeLayout, place, resizeSplit, setSideWidth, showPanel,
 } from '../src/ui/dock/model';
 
-const ids = (l: ReturnType<typeof defaultLayout>, side: 'left' | 'right') => l[side].map((g) => g.tabs.join('+'));
+const ids = (l: ReturnType<typeof defaultLayout>, side: 'left' | 'right') => l[side].map((g) => g.tabs.filter((t) => t !== 'world').join('+')).filter(Boolean); // World is checked in world.test.ts
 
 describe('dock layout', () => {
   it('starts with three stacked panels on the right', () => {

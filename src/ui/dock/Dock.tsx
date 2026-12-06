@@ -8,12 +8,14 @@ import {
 import { AssetPanel } from '../panels/AssetPanel';
 import { InspectorPanel } from '../panels/InspectorPanel';
 import { LayersPanel } from '../panels/LayersPanel';
+import { WorldPanel } from '../panels/WorldPanel';
 import { ExternalLink, PanelRight, X } from '../icons';
 
 const PANELS: Record<PanelId, () => ComponentChildren> = {
   assets: () => <AssetPanel />,
   inspector: () => <InspectorPanel />,
   layers: () => <LayersPanel />,
+  world: () => <WorldPanel />,
 };
 
 export function useDock(): typeof dockStore {

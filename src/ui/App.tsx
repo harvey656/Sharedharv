@@ -3,7 +3,7 @@ import type { Editor } from '../core/editor';
 import { EditorContext, useUI } from './hooks';
 import { MenuBar } from './MenuBar';
 import { Toolbar } from './Toolbar';
-import { LightingBar, OptionsBar } from './OptionsBar';
+import { OptionsBar } from './OptionsBar';
 import { Viewport } from './Viewport';
 import { DocTab, StatusBar } from './StatusBar';
 import { Toast } from './Toast';
@@ -68,7 +68,6 @@ export function App({ editor }: { editor: Editor }) {
       <div class="app">
         <MenuBar />
         <OptionsBar />
-        <LightingBar />
         <div class="workspace">
           <Toolbar />
           <Sidebar side="left" />

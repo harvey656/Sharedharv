@@ -280,3 +280,9 @@ kbd { background: #1c1c1e; border: 1px solid #484848; border-bottom-width: 2px; 
 .sheet-row.sel { outline: 1px solid #f59e0b; }
 .sheet-row.off { opacity: .5; }
 .sheet-row .ps-input { min-width: 0; }
+
+/* world panel */
+.world-panel { padding: 8px 10px 14px; display: flex; flex-direction: column; gap: 14px; overflow: auto; }
+.world-panel section { display: flex; flex-direction: column; gap: 6px; }
+.world-panel h4 { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #9a9aa5; display: flex; gap: 8px; align-items: baseline; }
+.world-panel .chips { display: flex; flex-wrap: wrap; gap: 4px; }

@@ -3,6 +3,7 @@ import type { LightingSettings, LabelFont, BlendMode, Layer, MapDoc, MapElement,
 import { clamp } from './geometry';
 import { uid } from './ids';
 import { makeBox, makeLight, makeStamp, makeWallBox } from './elements';
+import { normalizeWorld } from './world';
 
 export const DEFAULT_GRID = 70;
 export const MIN_SQUARES = 4;
@@ -212,6 +213,8 @@ export function normalizeDoc(raw: unknown): MapDoc {
     },
     layers: layersRaw.map(normalizeLayer).filter((l): l is Layer => !!l),
   };
+  const world = normalizeWorld(r.world);
+  if (world) doc.world = world;
   if (!doc.layers.length) doc.layers.push(newLayer('Layer 1', ''));
   if (Array.isArray(r.levels) && r.levels.length > 1) {
     const active = clamp(Math.round(num(r.activeLevel, 0)), 0, r.levels.length - 1);

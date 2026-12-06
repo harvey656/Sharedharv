@@ -179,6 +179,25 @@ export interface LightingSettings {
   bounce: number;   // 0..1 soft indirect light (ray traced only)
 }
 
+/** Whole-map look: time of day, colour grade and weather. Applied last, in the editor and in exports. */
+export interface World {
+  time: number;         // hour 0..24, informational: the sliders below store the real values
+  brightness: number;   // % (100 = unchanged)
+  contrast: number;
+  saturation: number;
+  hue: number;          // degrees
+  sepia: number;        // 0..100
+  gray: number;         // 0..100
+  temperature: number;  // -100 cool .. 100 warm
+  tint: number;         // -100 green .. 100 magenta
+  vignette: number;     // 0..100
+  grain: number;        // 0..100
+  haze: number;         // 0..100
+  hazeColor: string;
+  rain: number;         // 0..100
+  snow: number;         // 0..100
+}
+
 export interface MapDoc {
   title: string;
   cols: number;
@@ -190,6 +209,7 @@ export interface MapDoc {
   ambientDarkness: number; // 0..1
   sunlight: Sunlight;
   lighting: LightingSettings;
+  world?: World;
   layers: Layer[];      // layers of the ACTIVE level; index 0 = top of stack, drawn last
   levels?: Level[];     // absent on single-level maps; the entry for `activeLevel` is stale by design
   activeLevel?: number;

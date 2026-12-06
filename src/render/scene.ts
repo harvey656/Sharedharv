@@ -8,6 +8,7 @@ import { drawAllFx, drawAllLabels, drawElement, drawGlow, drawTopFx, drawTopLabe
 import { collectCuts } from '../core/portals';
 import { floorLevel } from '../core/material';
 import { renderLighting } from './lighting';
+import { drawWorld } from './world';
 import { blitSurface, getSurface, scaleOf } from './surface';
 
 /** What an export renders: the finished map or one isolated layer of it. */
@@ -135,7 +136,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: 
       : scene.lights;
     renderLighting(ctx, doc, assets, lights, scene.occluders, opts.live ?? opts.backdrop, opts.lightingQuality);
   }
-  if (pass === 'full') { drawGlow(ctx, doc, assets); drawTopFx(ctx, doc, assets); }
+  if (pass === 'full') { drawGlow(ctx, doc, assets); drawTopFx(ctx, doc, assets); drawWorld(ctx, doc, opts.cycle ?? 0); }
   if (pass === 'effects') { drawAllFx(ctx, doc, assets); drawGlow(ctx, doc, assets); }
   if (pass === 'labels') drawAllLabels(ctx, doc);
   if ((pass === 'full' && opts.showGrid) || pass === 'grid') drawGrid(ctx, doc);
