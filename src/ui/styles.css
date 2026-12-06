@@ -286,3 +286,14 @@ kbd { background: #1c1c1e; border: 1px solid #484848; border-bottom-width: 2px; 
 .world-panel section { display: flex; flex-direction: column; gap: 6px; }
 .world-panel h4 { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #9a9aa5; display: flex; gap: 8px; align-items: baseline; }
 .world-panel .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* diagnostics */
+.diag-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.diag-stat { background: #252528; border-radius: 3px; padding: 4px 8px; display: flex; flex-direction: column; font-size: 11px; }
+.diag-stat span { color: #8d8d98; }
+.diag-stat.warn b, .diag-hud b.warn { color: #f59e0b; }
+.diag-row { display: flex; justify-content: space-between; font-size: 12px; padding: 1px 4px; }
+.diag-log { max-height: 240px; overflow: auto; background: #1b1b1e; border-radius: 3px; padding: 4px 6px; font: 11px/1.5 ui-monospace, monospace; }
+.diag-line b { color: #7aa7ff; font-weight: 600; }
+.diag-line.error b, .diag-line.longtask b, .diag-line.slow b, .diag-line.frame b { color: #f59e0b; }
+.diag-hud { position: fixed; left: 52px; bottom: 30px; z-index: 40; background: rgba(0,0,0,.72); color: #ddd; font: 11px/1.4 ui-monospace, monospace; padding: 4px 8px; border-radius: 4px; cursor: pointer; pointer-events: auto; }

@@ -1,3 +1,4 @@
+import { diag } from '../core/diag';
 import type { Editor } from '../core/editor';
 import { renderScene } from '../render/scene';
 import { setLightingInteractive } from '../render/lighting';
@@ -73,6 +74,8 @@ export class ViewportController {
   /** Public for tests and screenshots. */
   paint() {
     const { ed, ctx } = this;
+    const f0 = diag.on ? performance.now() : 0;
+    if (diag.on) diag.beginFrame();
     const dpr = window.devicePixelRatio || 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -81,7 +84,9 @@ export class ViewportController {
       showGrid: ed.view.showGrid, showLighting: ed.view.showLighting, backdrop: true, preview: ed.preview,
       underlay: ed.view.showBelow && ed.levelIndex > 0 ? layersOfLevel(ed.doc, ed.levelIndex - 1) : null,
     });
+    const o0 = diag.on ? performance.now() : 0;
     drawOverlay(ctx, ed, ed.view.zoom);
+    if (diag.on) { diag.phase('overlay', performance.now() - o0); diag.endFrame(performance.now() - f0); }
     this.canvas.style.cursor = this.panning ? 'grabbing' : this.spaceDown ? 'grab' : ed.tools[ed.tool].cursor(ed);
   }
 

@@ -9,6 +9,8 @@ import { DocTab, StatusBar } from './StatusBar';
 import { Toast } from './Toast';
 import { DropOverlay } from './DropOverlay';
 import { FloatLayer, Sidebar } from './dock/Dock';
+import { diag } from '../core/diag';
+import { DiagnosticsDialog, DiagHud } from './dialogs/DiagnosticsDialog';
 import { SheetDialog } from './dialogs/SheetDialog';
 import { AboutDialog, ConfirmDialog, ImportDialog, NewMapDialog, SettingsDialog, ShortcutsDialog } from './dialogs/Dialogs';
 import { ExportDialog } from './dialogs/ExportDialog';
@@ -47,7 +49,7 @@ function useSession(ed: Editor) {
       window.dsp?.setDirty(ed.dirty, ed.doc.title);
       clearTimeout(timer);
       if (!ed.dirty) return;
-      timer = window.setTimeout(() => void writeAutosave({ text: serializeProject(ed), dirty: ed.dirty, fileName: ed.fileName, savedAt: Date.now() }), 1500);
+      timer = window.setTimeout(() => void diag.timeAsync('autosave', async () => { const text = diag.time('serialize map', () => serializeProject(ed), 20); await writeAutosave({ text, dirty: ed.dirty, fileName: ed.fileName, savedAt: Date.now() }); }, 100), 1500);
     });
 
     const beforeUnload = (e: BeforeUnloadEvent) => { if (ed.dirty && !isElectron()) { e.preventDefault(); e.returnValue = ''; } };
@@ -81,8 +83,10 @@ export function App({ editor }: { editor: Editor }) {
         <FloatLayer />
         <Toast />
         <DropOverlay />
+        <DiagHud />
         {ui.dialog === 'new' && <NewMapDialog />}
         {ui.dialog === 'import' && <ImportDialog />}
+        {ui.dialog === 'diag' && <DiagnosticsDialog />}
         {ui.dialog === 'sheet' && <SheetDialog />}
         {ui.dialog === 'export' && <ExportDialog />}
         {ui.dialog === 'settings' && <SettingsDialog />}

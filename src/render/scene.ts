@@ -9,6 +9,7 @@ import { collectCuts } from '../core/portals';
 import { floorLevel } from '../core/material';
 import { renderLighting } from './lighting';
 import { drawWorld } from './world';
+import { diag } from '../core/diag';
 import { blitSurface, getSurface, scaleOf } from './surface';
 
 /** What an export renders: the finished map or one isolated layer of it. */
@@ -108,9 +109,17 @@ export function renderScene(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: 
       if (lv !== 'layer') stacked[lv].push([el, layer.opacity / 100]);
     }
   }
-  const drawStacked = (list: [MapElement, number][]) => {
-    for (const [el, op] of sortedPairs(list)) { ctx.save(); ctx.globalAlpha *= op; drawElement(ctx, el, assets); ctx.restore(); }
+  const tEl = (target: CanvasRenderingContext2D, el: MapElement) => {
+    if (!diag.on) { drawElement(target, el, assets); return; }
+    const s0 = performance.now();
+    drawElement(target, el, assets);
+    diag.element(`${el.type} ${'assetId' in el && el.assetId ? (assets.get(el.assetId)?.name ?? el.assetId) : el.id}`, performance.now() - s0);
   };
+  const drawStacked = (list: [MapElement, number][]) => {
+    for (const [el, op] of sortedPairs(list)) { ctx.save(); ctx.globalAlpha *= op; tEl(ctx, el); ctx.restore(); }
+  };
+  const mark = (name: string, since: number) => { if (diag.on) diag.phase(name, performance.now() - since); };
+  const tArt = diag.on ? performance.now() : 0;
   drawStacked(stacked.below);
 
   for (let l = doc.layers.length - 1; l >= 0 && drawsArt; l--) {
@@ -121,12 +130,14 @@ export function renderScene(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: 
     const surf = grouped ? getSurface('layer', ctx) : null;
     const target = surf ? surf.ctx : ctx;
     if (!grouped) { ctx.save(); }
-    for (const el of sortedByHeight(layer.elements)) if (floorLevel(el, assets) === 'layer') drawElement(target, el, assets);
+    for (const el of sortedByHeight(layer.elements)) if (floorLevel(el, assets) === 'layer') tEl(target, el);
     if (opts.preview && opts.preview.layerId === layer.id) drawElement(target, opts.preview.el, assets);
     if (surf) blitSurface(ctx, surf, layer.opacity / 100, layer.blendMode);
     else ctx.restore();
   }
   drawStacked(stacked.above);
+  mark('art', tArt);
+  const tLight = diag.on ? performance.now() : 0;
 
   if ((pass === 'full' && opts.showLighting) || pass === 'lightmap') {
     const scene = collectScene(doc, assets);
@@ -136,7 +147,9 @@ export function renderScene(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: 
       : scene.lights;
     renderLighting(ctx, doc, assets, lights, scene.occluders, opts.live ?? opts.backdrop, opts.lightingQuality);
   }
-  if (pass === 'full') { drawGlow(ctx, doc, assets); drawTopFx(ctx, doc, assets); drawWorld(ctx, doc, opts.cycle ?? 0); }
+  mark('lighting', tLight);
+  const tFx = diag.on ? performance.now() : 0;
+  if (pass === 'full') { drawGlow(ctx, doc, assets); drawTopFx(ctx, doc, assets); mark('fx', tFx); const tw = diag.on ? performance.now() : 0; drawWorld(ctx, doc, opts.cycle ?? 0); mark('world', tw); }
   if (pass === 'effects') { drawAllFx(ctx, doc, assets); drawGlow(ctx, doc, assets); }
   if (pass === 'labels') drawAllLabels(ctx, doc);
   if ((pass === 'full' && opts.showGrid) || pass === 'grid') drawGrid(ctx, doc);

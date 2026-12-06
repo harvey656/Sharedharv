@@ -1,3 +1,4 @@
+import { diag } from '../core/diag';
 import type { AssetCategory, EmitterEl, Material } from '../core/types';
 import { fxParamsOf, CUSTOM_FX } from '../core/fx';
 import type { AssetLookup, AssetMeta } from '../core/elements';
@@ -101,6 +102,9 @@ export class AssetLibrary implements AssetLookup {
   private imgs = new Map<string, HTMLImageElement | HTMLCanvasElement>();
   private imgPixels = 0;
   private revs = new Map<string, number>();
+  stats(): LibraryStats {
+    return { assets: this.byId.size, custom: this.custom().length, images: this.imgs.size, imagePixels: this.imgPixels, patterns: this.patterns.size, queued: this.queue.length, loading: this.loading.size, thumbs: this.thumbs.size };
+  }
   /** Changes only when this asset's own art or settings change (cheap cache key for painted terrain). */
   artRev(id: string): number { return this.revs.get(id) ?? 0; }
   private bump(id: string) { this.revs.set(id, (this.revs.get(id) ?? 0) + 1); }
@@ -162,6 +166,7 @@ export class AssetLibrary implements AssetLookup {
     }
   }
   private async loadOne(id: string) {
+    const t0 = diag.on ? performance.now() : 0;
     try {
       const blob = await this.blobOf(id);
       if (!blob) { this.failed.add(id); return; }
@@ -170,8 +175,10 @@ export class AssetLibrary implements AssetLookup {
       try {
         await new Promise<void>((res, rej) => { img.onload = () => res(); img.onerror = () => rej(new Error('decode')); img.src = url; });
       } finally { setTimeout(() => URL.revokeObjectURL(url), 5000); }
-      this.keep(id, this.fit(id, img));
+      const fitted = this.fit(id, img);
+      this.keep(id, fitted);
       this.bump(id);
+      if (diag.on) diag.add('asset', `loaded ${this.byId.get(id)?.name ?? id} ${img.naturalWidth}×${img.naturalHeight}${fitted === img ? '' : ` → ${fitted.width}×${fitted.height}`} · cache ${this.imgs.size} images, ${(this.imgPixels / 1e6).toFixed(1)} Mpx`, performance.now() - t0);
       this.imageReady();
     } catch { this.failed.add(id); }
   }
@@ -352,7 +359,10 @@ export class AssetLibrary implements AssetLookup {
   }
 
   /** Imports image files; failures are collected instead of aborting the batch. Art is written to storage as it goes. */
-  async importEntries(entries: ImportEntry[], opts: ImportOptions): Promise<{ added: Asset[]; failed: string[] }> {
+  importEntries(entries: ImportEntry[], opts: ImportOptions): Promise<{ added: Asset[]; failed: string[] }> {
+    return diag.timeAsync('import', () => this.importEntriesInner(entries, opts), 0, () => `${entries.length} files`);
+  }
+  private async importEntriesInner(entries: ImportEntry[], opts: ImportOptions): Promise<{ added: Asset[]; failed: string[] }> {
     const added: Asset[] = [];
     const failed: string[] = [];
     const grid = opts.gridSize;
@@ -546,3 +556,6 @@ export class AssetLibrary implements AssetLookup {
     return failed;
   }
 }
+
+/** Cheap numbers for the diagnostics screen. */
+export interface LibraryStats { assets: number; custom: number; images: number; imagePixels: number; patterns: number; queued: number; loading: number; thumbs: number }

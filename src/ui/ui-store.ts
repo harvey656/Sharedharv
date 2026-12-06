@@ -2,7 +2,7 @@ import type { PackKind } from '../core/packs';
 import type { AssetCategory } from '../core/types';
 import type { ImportEntry } from '../assets/importing';
 
-export type DialogId = 'new' | 'import' | 'export' | 'settings' | 'shortcuts' | 'about' | 'update' | 'sheet';
+export type DialogId = 'new' | 'import' | 'export' | 'settings' | 'shortcuts' | 'about' | 'update' | 'sheet' | 'diag';
 
 export interface ConfirmRequest {
   title: string;

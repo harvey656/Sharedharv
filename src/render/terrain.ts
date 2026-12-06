@@ -1,3 +1,4 @@
+import { diag } from '../core/diag';
 import type { TerrainEl } from '../core/types';
 import type { AssetLibrary } from '../assets/library';
 import { scaleOf } from './surface';
@@ -106,7 +107,7 @@ export function drawTerrain(ctx: CanvasRenderingContext2D, el: TerrainEl, assets
   let entry = cache.get(el.id);
   if (!entry || entry.key !== key) {
     if (entry) cachedPixels -= entry.bmp.canvas.width * entry.bmp.canvas.height;
-    entry = { key, bmp: buildBitmap(el, assets, level) };
+    entry = { key, bmp: diag.time('terrain rebuild', () => buildBitmap(el, assets, level), 8, () => `${el.points.length} dabs, ${el.brushSize}px, level ${level}`) };
     cachedPixels += entry.bmp.canvas.width * entry.bmp.canvas.height;
   } else cache.delete(el.id); // re-insert => most recently used
   cache.set(el.id, entry);

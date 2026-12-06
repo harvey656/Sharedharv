@@ -1,3 +1,4 @@
+import { diag } from './diag';
 import type {
   AssetCategory, BlendMode, Layer, MapDoc, MapElement, Pt, ToolId, ToolOptions, ViewState,
 } from './types';
@@ -107,7 +108,7 @@ export class Editor {
 
   /** Records the current document as an undo step. Call after every completed user action. */
   commit(): boolean {
-    const changed = this.history.push(this.doc);
+    const changed = diag.time('commit (undo snapshot)', () => this.history.push(this.doc), 12);
     if (changed) this.dirty = true;
     this.emit('doc', 'meta', 'history');
     return changed;
