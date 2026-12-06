@@ -90,7 +90,8 @@ export function buildElements(map: GenMap, st: BuildStyle): Built {
   const g = st.gridSize, k = g / 70, ox = st.at?.x ?? 0, oy = st.at?.y ?? 0;
   const P = (p: Pt): Pt => ({ x: (p.x + ox) * g, y: (p.y + oy) * g });
   const out: Built = { base: [], walls: [], props: [], lights: [] };
-  const wallOpts = st.invisibleWalls ? { opacity: 0, dropShadow: false } : {};
+  // Hundreds of individually blurred shadows per frame are hard on graphics memory; generated walls go without.
+  const wallOpts = st.invisibleWalls ? { opacity: 0, dropShadow: false } : { dropShadow: false };
   const thick = Math.round(14 * k);
 
   for (const r of map.floors) out.base.push(makeBox({ x: (r.x + ox) * g, y: (r.y + oy) * g, w: r.w * g, h: r.h * g, assetId: st.floor, wallThickness: 0 }));

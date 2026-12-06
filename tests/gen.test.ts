@@ -17,6 +17,7 @@ describe('built-in generator', () => {
     expect(a.stairs).toHaveLength(2);
     const built = buildElements(a, style);
     expect(built.walls.some((e) => e.type === 'wall')).toBe(true);
+    expect(built.walls.filter((e) => e.type === 'wall').every((e) => !e.dropShadow)).toBe(true);
     expect(built.walls.filter((e) => e.type === 'portal').length).toBe(a.doors.length);
   });
   it('every door sits on an open cell', () => {
