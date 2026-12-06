@@ -18,6 +18,7 @@ function buildMenus(ed: Editor): Menu[] {
     { label: 'File', items: [
       { label: 'New Map…', shortcut: 'Ctrl+N', run: () => void newProject(ed) },
       { label: 'Open Project…', shortcut: 'Ctrl+O', run: () => void openProject(ed) },
+      { label: 'Generate / Import Map…', run: () => uiStore.open('mapgen') },
       { label: 'Load Sample Tavern', run: () => void loadSample(ed) },
       { sep: true, label: '' },
       { label: 'Save', shortcut: 'Ctrl+S', run: () => void saveProject(ed, false) },

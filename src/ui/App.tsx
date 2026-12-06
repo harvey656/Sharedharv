@@ -9,6 +9,7 @@ import { DocTab, StatusBar } from './StatusBar';
 import { Toast } from './Toast';
 import { DropOverlay } from './DropOverlay';
 import { FloatLayer, Sidebar } from './dock/Dock';
+import { MapGenDialog } from './dialogs/MapGenDialog';
 import { diag } from '../core/diag';
 import { DiagnosticsDialog, DiagHud } from './dialogs/DiagnosticsDialog';
 import { SheetDialog } from './dialogs/SheetDialog';
@@ -86,6 +87,7 @@ export function App({ editor }: { editor: Editor }) {
         <DiagHud />
         {ui.dialog === 'new' && <NewMapDialog />}
         {ui.dialog === 'import' && <ImportDialog />}
+        {ui.dialog === 'mapgen' && <MapGenDialog />}
         {ui.dialog === 'diag' && <DiagnosticsDialog />}
         {ui.dialog === 'sheet' && <SheetDialog />}
         {ui.dialog === 'export' && <ExportDialog />}
