@@ -65,7 +65,7 @@ export function UpdateDialog() {
           <>
             {head}
             <p><b>Version {s.version} is ready to install.</b> The app will restart.</p>
-            {blocked && <p class="bad-text">You have unsaved changes. Save the project first, then install.</p>}
+            {blocked && <p class="dim">You have unsaved changes. Save them, or install without saving; a restart recovers the open map when it can.</p>}
             {asked && !blocked && <p class="dim">Restarting…</p>}
           </>
         );
@@ -73,7 +73,7 @@ export function UpdateDialog() {
           <>
             <button class="btn" onClick={close}>Install when I quit</button>
             {blocked
-              ? <button class="btn primary" onClick={async () => { if (await saveProject(ed, false)) { setAsked(true); await u.install(); } }}>Save and restart</button>
+              ? <><button class="btn" onClick={async () => { setAsked(true); await u.install(true); }}>Install without saving</button><button class="btn primary" onClick={async () => { if (await saveProject(ed, false)) { setAsked(true); await u.install(); } }}>Save and restart</button></>
               : <button class="btn primary" onClick={async () => { setAsked(true); await u.install(); }}>Restart and install</button>}
           </>
         );
@@ -106,8 +106,8 @@ function NativeUpdate() {
     setPhase('downloading'); setPct(0);
     try { await downloadApk(rel.url, setPct); setPhase('ready'); } catch (e) { setErr(e instanceof Error ? e.message : 'The download failed.'); setPhase('error'); }
   };
-  const install = async () => {
-    if (ed.dirty && !(await saveProject(ed, false))) return;
+  const install = async (skipSave = false) => {
+    if (ed.dirty && !skipSave && !(await saveProject(ed, false))) return;
     try { await installApk(); } catch (e) { setErr(String(e).includes('permission') ? 'Allow Dungeon Studio Pro to install apps in the settings screen that just opened, then come back and tap Install again.' : 'Could not start the installer.'); setPhase('error'); }
   };
   const head = <p class="dim">Installed version {APP_VERSION}</p>;
@@ -117,7 +117,7 @@ function NativeUpdate() {
     case 'none': body = <>{head}<p><b>You are up to date.</b></p></>; footer = <><button class="btn" onClick={() => void check()}>Check again</button><button class="btn primary" onClick={close}>Close</button></>; break;
     case 'available': body = <>{head}<p><b>Version {rel!.version} is available.</b></p>{rel!.notes && <pre class="notes">{rel!.notes}</pre>}</>; footer = <><button class="btn" onClick={close}>Later</button><button class="btn primary" onClick={() => void get()}>Download</button></>; break;
     case 'downloading': body = <>{head}<p>Downloading version {rel!.version}… {pct}%</p><div class="progress"><div style={{ width: `${pct}%` }} /></div></>; footer = <button class="btn" onClick={close}>Hide</button>; break;
-    case 'ready': body = <>{head}<p><b>Version {rel!.version} is ready.</b> Your projects stay.</p>{ed.dirty && <p class="dim">Unsaved changes are saved first.</p>}</>; footer = <><button class="btn" onClick={close}>Later</button><button class="btn primary" onClick={() => void install()}>Install</button></>; break;
+    case 'ready': body = <>{head}<p><b>Version {rel!.version} is ready.</b> Your projects stay.</p>{ed.dirty && <p class="dim">You have unsaved changes.</p>}</>; footer = <><button class="btn" onClick={close}>Later</button>{ed.dirty && <button class="btn" onClick={() => void install(true)}>Install without saving</button>}<button class="btn primary" onClick={() => void install()}>{ed.dirty ? 'Save and install' : 'Install'}</button></>; break;
     default: body = <>{head}<p class="bad-text">{err}</p></>; footer = <><button class="btn" onClick={() => rel && phase === 'error' && err.startsWith('Allow') ? void install() : void check()}>Try again</button><button class="btn primary" onClick={close}>Close</button></>;
   }
   return <Modal title="Software Update" width={480} onClose={close} footer={footer}>{body}</Modal>;

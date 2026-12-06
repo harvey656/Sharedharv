@@ -3,7 +3,7 @@ import type { AssetCategory } from '../../core/types';
 import type { Asset } from '../../assets/asset';
 import { useEditor, useTopics } from '../hooks';
 import { uiStore } from '../ui-store';
-import { ChevronDown, ChevronRight, Folder, FolderOpen, FolderPlus, Search, Star, Trash2, Upload, X } from '../icons';
+import { ChevronsDownUp, ChevronsUpDown, ChevronDown, ChevronRight, Folder, FolderOpen, FolderPlus, Search, Star, Trash2, Upload, X } from '../icons';
 import { assetPrefs } from '../../assets/prefs';
 import { allElements } from '../../core/elements';
 
@@ -66,6 +66,14 @@ export function AssetPanel() {
   }, [ed.assets.revision, empty.join('|'), tab, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const active = ed.assets.get(ed.selectedAsset[tab]);
 
+  const allKeys = useMemo(() => {
+    const keys: string[] = [];
+    const walk = (n: Node) => { keys.push(`${tab}::${n.path}`); n.children.forEach(walk); };
+    walk(tree);
+    return keys;
+  }, [tree, tab]);
+  const anyOpen = allKeys.some((k) => !collapsed.has(k));
+  const toggleAll = () => setCollapsed(anyOpen ? new Set(allKeys) : new Set());
   const toggle = (key: string) => setCollapsed((s) => { const n = new Set(s); if (n.has(key)) n.delete(key); else n.add(key); return n; });
 
   const importInto = (folder: string) => { uiStore.patchImport({ category: tab, folder, name: '' }); uiStore.open('import'); };
@@ -88,9 +96,15 @@ export function AssetPanel() {
   const hasCustom = (n: Node): boolean => n.assets.some((a) => !a.builtin) || ed.assets.emptyFolders.some((f) => f.category === tab && (f.path === n.path || f.path.startsWith(n.path + '/'))) || [...n.children.values()].some(hasCustom);
 
   const pick = (a: Asset) => { ed.chooseAsset(a); assetPrefs.touch(a.id); };
+  // Double-click replaces the selected element's art when it is the same type; the first click of the pair has already switched tools, so go back.
+  const replaceSelected = (a: Asset) => {
+    if (!ed.selection.length || !ed.canApplyAsset(a)) return;
+    ed.setTool('select');
+    ed.applyAssetToSelection(a); assetPrefs.touch(a.id);
+  };
   const renderCard = (a: Asset) => (
     <div key={a.id} class={`asset-card ${ed.selectedAsset[a.category] === a.id ? 'selected' : ''}`}>
-      <button class="asset-btn" title={a.name} onClick={() => pick(a)} data-asset={a.id}>
+      <button class="asset-btn" title={a.name} onClick={() => pick(a)} onDblClick={() => replaceSelected(a)} data-asset={a.id}>
         {(() => { const t = ed.assets.thumb(a); return t ? <img src={t} alt="" draggable={false} decoding="async" class={a.category === 'lights' ? 'light-thumb' : ''} /> : <span class="thumb-ph" />; })()}
         <span class="asset-name">{a.name}</span>
       </button>
@@ -181,6 +195,7 @@ export function AssetPanel() {
       <div class="panel-header">
         <span>Assets</span>
         <span class="panel-actions">
+          {!recentView && <button class="icon-btn" title={anyOpen ? 'Collapse all folders' : 'Expand all folders'} aria-label={anyOpen ? 'Collapse all' : 'Expand all'} onClick={toggleAll}>{anyOpen ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}</button>}
           <button class="icon-btn" title="New folder" aria-label="New folder" onClick={() => setNewFolder('')}><FolderPlus size={14} /></button>
           <button class="btn-mini" onClick={() => importInto('')}><Upload size={12} /> Import</button>
         </span>

@@ -101,9 +101,9 @@ function setup({ getWindow, isDirty, allowQuit }) {
     push({ status: 'downloading', percent: 0 });
     try { await ensure().downloadUpdate(); } catch (err) { push({ status: 'error', error: friendly(err) }); }
   });
-  ipcMain.handle('dsp:update:install', () => {
+  ipcMain.handle('dsp:update:install', (_e, discard) => {
     if (state.status !== 'ready') return false;
-    if (isDirty()) return false; // the renderer asks the user to save first
+    if (isDirty() && !discard) return false; // the renderer asks first; discard=true means the user chose to skip saving
     allowQuit();
     setImmediate(() => ensure().quitAndInstall(false, true));
     return true;

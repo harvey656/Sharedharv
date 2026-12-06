@@ -1,5 +1,5 @@
-import { useState } from 'preact/hooks';
-import type { MapElement, ShadowShape, StairsStyle } from '../../core/types';
+import { useEffect, useState } from 'preact/hooks';
+import type { AssetCategory, MapElement, ShadowShape, StairsStyle } from '../../core/types';
 import { levelCount, levelName } from '../../core/levels';
 import { addStairsCounterpart, findLinked, stairsTarget } from '../../core/stairs';
 import { useEditor, useTopics } from '../hooks';
@@ -61,6 +61,7 @@ export function InspectorPanel() {
             {!many && <span class="dim">{asset?.name ?? ('color' in el ? el.color : '')}</span>}
           </div>
 
+          {!many && <AssetSlot el={el} />}
           {!many && (
             <div class="row">
               <NumField label="X" value={pos(el).x} onCommit={(v) => edit((e) => setPos(e, v, null))} width={70} />
@@ -264,5 +265,52 @@ function SavePreset({ onSave }: { onSave: (name: string) => void }) {
       <input class="ps-input" placeholder="Preset name" value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} aria-label="Preset name" />
       <button class="btn-mini" type="submit">Save preset</button>
     </form>
+  );
+}
+
+const SLOT_CATEGORY: Partial<Record<MapElement['type'], AssetCategory>> = { box: 'tiles', polygon: 'tiles', terrain: 'tiles', wall: 'walls', wallbox: 'walls', stamp: 'objects', emitter: 'fx', portal: 'portals', stairs: 'stairs' };
+
+/** The element's art: click to swap it for another of the same type. */
+function AssetSlot({ el }: { el: MapElement }) {
+  const ed = useEditor();
+  const cat = SLOT_CATEGORY[el.type];
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  useEffect(() => { setOpen(false); setQ(''); }, [el.id]);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!(e.target as Element).closest('.asset-slot')) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } };
+    window.addEventListener('pointerdown', away); window.addEventListener('keydown', esc, true);
+    return () => { window.removeEventListener('pointerdown', away); window.removeEventListener('keydown', esc, true); };
+  }, [open]);
+  if (!cat) return null;
+  const cur = 'assetId' in el && el.assetId ? ed.assets.get(el.assetId) : null;
+  const thumb = cur ? ed.assets.thumb(cur) : '';
+  const ql = q.trim().toLowerCase();
+  const list = ed.assets.list(cat).filter((a) => !ql || a.name.toLowerCase().includes(ql) || a.folder.toLowerCase().includes(ql)).slice(0, 150);
+  return (
+    <div class="asset-slot">
+      <button class="slot-btn" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Replace asset" title="Click to replace">
+        {thumb ? <img src={thumb} alt="" /> : <span class="thumb-ph" />}
+        <span class="slot-name">{cur?.name ?? (cat === 'stairs' || cat === 'portals' || cat === 'walls' ? 'Drawn' : 'No art')}</span>
+        <span class="dim">Replace</span>
+      </button>
+      {open && (
+        <div class="slot-pop" role="dialog" aria-label="Choose asset">
+          <input class="ps-input" placeholder="Search" value={q} autoFocus onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+          <div class="slot-grid">
+            {list.map((a) => (
+              <button key={a.id} class={`slot-item ${cur?.id === a.id ? 'on' : ''}`} title={a.name} data-asset={a.id}
+                onClick={() => { ed.applyAssetToSelection(a); setOpen(false); }}>
+                {ed.assets.thumb(a) ? <img src={ed.assets.thumb(a)} alt="" /> : <span class="thumb-ph" />}
+                <span>{a.name}</span>
+              </button>
+            ))}
+            {!list.length && <span class="dim">Nothing found.</span>}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

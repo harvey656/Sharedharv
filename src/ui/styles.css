@@ -302,3 +302,17 @@ kbd { background: #1c1c1e; border: 1px solid #484848; border-bottom-width: 2px; 
 .mapgen { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; }
 .mapgen-preview { background: #1d1d20; border-radius: 4px; width: 300px; height: 240px; }
 .dim.warn { color: #f59e0b; }
+
+/* ---- asset slot (Properties) */
+.asset-slot { position: relative; }
+.slot-btn { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 6px; background: var(--bg3); border: 1px solid #4a4a4e; border-radius: 6px; color: #e6e6e6; text-align: left; cursor: pointer; }
+.slot-btn:hover { border-color: var(--accent2); }
+.slot-btn img, .slot-btn .thumb-ph { width: 34px; height: 34px; object-fit: contain; border-radius: 4px; background: #00000040; flex: none; }
+.slot-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slot-pop { position: absolute; z-index: 40; left: 0; right: 0; top: calc(100% + 4px); background: var(--bg2); border: 1px solid #5a5a5f; border-radius: 8px; box-shadow: 0 10px 30px #000b; padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+.slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; max-height: 260px; overflow: auto; }
+.slot-item { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; background: var(--bg3); border: 1px solid transparent; border-radius: 6px; color: #ddd; font-size: 10.5px; cursor: pointer; }
+.slot-item:hover { border-color: var(--accent2); }
+.slot-item.on { border-color: var(--amber); }
+.slot-item img, .slot-item .thumb-ph { width: 100%; aspect-ratio: 1; object-fit: contain; }
+.slot-item span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

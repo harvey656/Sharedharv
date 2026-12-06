@@ -339,6 +339,21 @@ export class Editor {
     this.commit();
   }
 
+  /** Would applyAssetToSelection change anything? (Same type only.) */
+  canApplyAsset(asset: Asset): boolean {
+    return this.selectedElements().some((el) => {
+      switch (asset.category) {
+        case 'tiles': return el.type === 'box' || el.type === 'polygon' || el.type === 'terrain';
+        case 'walls': return el.type === 'wall' || el.type === 'wallbox' || el.type === 'box' || el.type === 'polygon';
+        case 'objects': return el.type === 'stamp';
+        case 'fx': return el.type === 'emitter';
+        case 'portals': return el.type === 'portal';
+        case 'stairs': return el.type === 'stairs';
+        case 'lights': return el.type === 'light';
+      }
+    });
+  }
+
   applyAssetToSelection(asset: Asset): void {
     let n = 0;
     this.mutateSelected((el) => {

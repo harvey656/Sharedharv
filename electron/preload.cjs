@@ -16,7 +16,7 @@ contextBridge.exposeInMainWorld('dsp', {
     get: () => ipcRenderer.invoke('dsp:update:get'),
     check: () => ipcRenderer.invoke('dsp:update:check'),
     download: () => ipcRenderer.invoke('dsp:update:download'),
-    install: () => ipcRenderer.invoke('dsp:update:install'),
+    install: (discard) => ipcRenderer.invoke('dsp:update:install', !!discard),
     setAuto: (on) => ipcRenderer.invoke('dsp:update:setAuto', !!on),
     openPage: () => ipcRenderer.invoke('dsp:update:openPage'),
     onState: (cb) => { updateCb = cb; },

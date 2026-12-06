@@ -2,7 +2,7 @@ import { useRef, useState } from 'preact/hooks';
 import type { BlendMode, Layer, MapElement } from '../../core/types';
 import { useEditor, useTopics } from '../hooks';
 import { Select, Slider } from '../controls';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Folder, FolderPlus, Lock, LockOpen, Plus, Trash2 } from '../icons';
+import { ChevronsDownUp, ChevronsUpDown, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Folder, FolderPlus, Lock, LockOpen, Plus, Trash2 } from '../icons';
 import { typeLabel } from '../../core/elements';
 
 const BLENDS: { value: BlendMode; label: string }[] = [
@@ -28,6 +28,12 @@ export function LayersPanel() {
   const layers = ed.doc.layers;
   const active = ed.activeLayer;
   const toggleSet = (set: Set<string>, id: string, fn: (s: Set<string>) => void) => { const n = new Set(set); if (n.has(id)) n.delete(id); else n.add(id); fn(n); };
+
+  const groupNames = [...new Set(layers.map((l) => l.group).filter(Boolean))];
+  const anyOpen = openLayers.size > 0 || groupNames.some((g) => !closedGroups.has(g));
+  const toggleAll = () => {
+    if (anyOpen) { setOpenLayers(new Set()); setClosedGroups(new Set(groupNames)); } else { setClosedGroups(new Set()); setOpenLayers(new Set(layers.map((l) => l.id))); }
+  };
 
   const moveTo = (id: string, targetId: string, before: boolean) => {
     if (id === targetId) return;
@@ -139,6 +145,7 @@ export function LayersPanel() {
       <div class="panel-header">
         <span>Layers &amp; Groups</span>
         <span class="panel-actions">
+ <button class="icon-btn" title={anyOpen ? 'Collapse all' : 'Expand all'} aria-label={anyOpen ? 'Collapse all' : 'Expand all'} onClick={toggleAll}>{anyOpen ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}</button>
           <button class="icon-btn" title="New layer" aria-label="New layer" onClick={() => ed.addLayer()}><Plus size={14} /></button>
           <button class="icon-btn" title="New layer group" aria-label="New group" onClick={() => ed.addGroup()}><FolderPlus size={14} /></button>
           <button class="icon-btn" title="Duplicate layer" aria-label="Duplicate layer" onClick={() => active && ed.duplicateLayer(active.id)}><Copy size={13} /></button>

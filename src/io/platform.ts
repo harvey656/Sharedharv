@@ -15,7 +15,7 @@ export interface UpdateState {
   canAuto: boolean; auto: boolean; releaseUrl: string; platform: string;
 }
 interface UpdaterBridge {
-  get(): Promise<UpdateState>; check(): Promise<void>; download(): Promise<void>; install(): Promise<boolean>;
+  get(): Promise<UpdateState>; check(): Promise<void>; download(): Promise<void>; install(discard?: boolean): Promise<boolean>;
   setAuto(on: boolean): Promise<void>; openPage(): Promise<void>; onState(cb: (s: UpdateState) => void): void;
 }
 interface DspBridge {
