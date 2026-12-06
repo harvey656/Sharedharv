@@ -4,6 +4,7 @@ import { useEditor } from '../hooks';
 import { uiStore } from '../ui-store';
 import { updateStore } from '../updates';
 import { saveProject } from '../actions';
+import { isNative } from '../../io/platform';
 
 export function UpdateDialog() {
   const ed = useEditor();
@@ -19,7 +20,10 @@ export function UpdateDialog() {
   const close = () => uiStore.close();
   let body, footer;
 
-  if (!u || !s) {
+  if (isNative()) {
+    body = <p>New Android versions are posted on GitHub Releases. Download the latest APK there and open it to update; your projects stay.</p>;
+    footer = <><button class="btn" onClick={close}>Close</button><button class="btn primary" onClick={() => { window.open('https://github.com/harvey656/Sharedharv/releases/latest', '_blank'); }}>Open releases</button></>;
+  } else if (!u || !s) {
     body = <p>This is the web version. It is always current: reload the page to pick up a new build. Installed desktop apps update from here.</p>;
     footer = <button class="btn primary" onClick={close}>Close</button>;
   } else {

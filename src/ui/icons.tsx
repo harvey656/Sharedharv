@@ -5,4 +5,5 @@ export {
   Maximize, X, ArrowUp, ArrowDown, FolderPlus, Settings, Keyboard, Info, Magnet, Lightbulb, Scan, FolderInput,
   Footprints, Sparkles, Type, Spline, Waypoints, DoorOpen, Ruler, Circle, FlipHorizontal2,
   Moon, Search, Star, ChevronsUp, ChevronsDown, Mountain, Castle, ExternalLink, PanelRight,
+  Menu, RotateCw, RotateCcw, ArrowLeft, ArrowRight, BoxSelect, Move, ChevronUp, Crosshair, Share2, Clipboard, ClipboardPaste,
 } from 'lucide-preact';

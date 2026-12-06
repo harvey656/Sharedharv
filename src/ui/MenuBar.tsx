@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Editor } from '../core/editor';
 import { useEditor, useTopics } from './hooks';
-import { deleteLevel, loadSample, newProject, openProject, saveProject } from './actions';
+import { deleteLevel, loadSample, newProject, openProject, saveProject, useLibrary } from './actions';
 import { levelCount } from '../core/levels';
 import { dockStore } from './dock/dock-store';
 import { PANEL_IDS, PANEL_TITLES, hidePanel, isVisible, showPanel } from './dock/model';
@@ -9,20 +9,20 @@ import { uiStore } from './ui-store';
 import { exportDungeondraft, exportPack } from './importer';
 import { LayersIcon } from './icons';
 
-interface Item { label: string; shortcut?: string; run?: () => void; enabled?: boolean; checked?: boolean; sep?: boolean }
-interface Menu { label: string; items: Item[] }
+export interface Item { label: string; shortcut?: string; run?: () => void; enabled?: boolean; checked?: boolean; sep?: boolean }
+export interface Menu { label: string; items: Item[] }
 
-function buildMenus(ed: Editor): Menu[] {
+export function buildMenus(ed: Editor): Menu[] {
   const hasSel = ed.selection.length > 0;
   return [
     { label: 'File', items: [
       { label: 'New Map…', shortcut: 'Ctrl+N', run: () => void newProject(ed) },
-      { label: 'Open Project…', shortcut: 'Ctrl+O', run: () => void openProject(ed) },
+      { label: useLibrary() ? 'My Projects…' : 'Open Project…', shortcut: 'Ctrl+O', run: () => void openProject(ed) },
       { label: 'Generate / Import Map…', run: () => uiStore.open('mapgen') },
       { label: 'Load Sample Tavern', run: () => void loadSample(ed) },
       { sep: true, label: '' },
       { label: 'Save', shortcut: 'Ctrl+S', run: () => void saveProject(ed, false) },
-      { label: 'Save As…', shortcut: 'Ctrl+Shift+S', run: () => void saveProject(ed, true) },
+      { label: useLibrary() ? 'Share Project File…' : 'Save As…', shortcut: 'Ctrl+Shift+S', run: () => void saveProject(ed, true) },
       { sep: true, label: '' },
       { label: 'Import Art / Tiles…', shortcut: 'Ctrl+I', run: () => uiStore.open('import') },
       { label: 'Export Asset Pack…', run: () => void exportPack(ed) },
@@ -67,6 +67,8 @@ function buildMenus(ed: Editor): Menu[] {
       { label: 'Tactical Grid', shortcut: 'G', checked: ed.view.showGrid, run: () => { ed.view.showGrid = !ed.view.showGrid; ed.emit('view'); } },
       { label: 'Dynamic Lighting & Shadows', shortcut: 'Shift+L', checked: ed.view.showLighting, run: () => { ed.view.showLighting = !ed.view.showLighting; ed.emit('view'); } },
       { label: 'Snap to Grid', checked: ed.view.snap, run: () => { ed.view.snap = !ed.view.snap; ed.emit('view'); } },
+      { sep: true, label: '' },
+      { label: 'Performance…', run: () => uiStore.open('perf') },
       { sep: true, label: '' },
       { label: 'Fit Map on Screen', shortcut: '0', run: () => ed.fitToScreen() },
       { label: 'Actual Size (100%)', shortcut: '1', run: () => ed.setZoom(1) },

@@ -3,6 +3,9 @@
  * in a browser it uses the File System Access API when present and falls back to download/<input>.
  */
 
+import { Directory, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
+
 export interface OpenedFile { name: string; text: string; token: unknown }
 export interface SavedFile { name: string; token: unknown }
 
@@ -43,6 +46,36 @@ const w = window as FsWindow;
 const abort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';
 
 export const isElectron = () => !!window.dsp;
+/** Running inside the Android/iOS app shell. */
+export const isNative = () => !!window.Capacitor?.isNativePlatform?.();
+
+const toBase64 = (blob: Blob) => new Promise<string>((res, rej) => {
+  const r = new FileReader();
+  r.onload = () => res(String(r.result).split(',')[1] ?? '');
+  r.onerror = () => rej(r.error);
+  r.readAsDataURL(blob);
+});
+
+/** Hands a file to the system share sheet (Save to Files, Drive, messaging apps…). */
+export async function shareFile(blob: Blob, name: string, title = name): Promise<boolean> {
+  if (isNative()) {
+    try {
+      const { uri } = await Filesystem.writeFile({ path: name, data: await toBase64(blob), directory: Directory.Cache, recursive: true });
+      await Share.share({ title, files: [uri], dialogTitle: title });
+      return true;
+    } catch (e) {
+      if (/cancel/i.test(String(e))) return false;
+      throw e;
+    }
+  }
+  const f = new File([blob], name, { type: blob.type });
+  const nav = navigator as Navigator & { canShare?: (d: unknown) => boolean };
+  if (nav.canShare?.({ files: [f] })) {
+    try { await nav.share({ files: [f], title }); return true; } catch (e) { if (abort(e)) return false; }
+  }
+  download(blob, name);
+  return true;
+}
 
 function download(blob: Blob, name: string) {
   const a = document.createElement('a');
@@ -107,6 +140,7 @@ export async function saveProjectFile(text: string, suggested: string, token: un
 }
 
 export async function saveBinaryFile(blob: Blob, suggested: string, label: string, ext: string): Promise<boolean> {
+  if (isNative() || (matchMedia('(pointer: coarse)').matches && !window.dsp && !w.showSaveFilePicker)) return shareFile(blob, suggested, label);
   if (window.dsp) return window.dsp.saveBinary({ data: new Uint8Array(await blob.arrayBuffer()), suggested, ext, label });
   if (w.showSaveFilePicker && blob.size < 400 * 1024 * 1024) {
     try {

@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { Editor } from './core/editor';
 import { App } from './ui/App';
 import './ui/styles.css';
+import './ui/mobile/mobile.css';
 
 const editor = new Editor();
 // Handy for debugging and for the automated tests.
@@ -13,3 +14,8 @@ const root = document.getElementById('app')!;
 root.removeAttribute('style');
 root.textContent = '';
 render(<App editor={editor} />, root);
+
+// Installable web app: offline shell. Not in Electron (file://) or the Android shell (bundled assets).
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !window.dsp && !window.Capacitor?.isNativePlatform?.()) {
+  addEventListener('load', () => { void navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+}

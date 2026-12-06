@@ -127,12 +127,17 @@ function polygonTool(): Tool {
 function terrainTool(): Tool {
   let el: ReturnType<typeof makeTerrain> | null = null;
   let lastEnd: Pt | null = null;
+  let pen = false, pSum = 0, pN = 0;
+  /** Stylus pressure sizes the stroke (a stroke has one size, so it follows the running average). */
+  const sample = (p: { pressure: number; pen?: boolean }) => { if (!pen) return; pSum += p.pressure; pN++; if (el) el.brushSize = Math.max(4, Math.round(ed0.options.brushSize * (0.3 + 1.1 * (pSum / pN)))); };
+  let ed0: Editor = null as never;
   const spacingOf = (t: { brushTip: string; brushSize: number }) => (t.brushTip === 'splatter' || t.brushTip === 'stipple' ? 20 : Math.max(6, t.brushSize * 0.12));
   return {
     id: 'terrain',
     cursor: () => 'none',
     down(ed, p) {
       if (!layerOk(ed)) return;
+      ed0 = ed; pen = !!p.pen; pSum = 0; pN = 0;
       const o = ed.options;
       el = makeTerrain({
         assetId: ed.selectedAsset.tiles, brushTip: o.brushTip, brushSize: o.brushSize, softness: o.brushSoftness,
@@ -143,11 +148,13 @@ function terrainTool(): Tool {
         const a = lastEnd, n = Math.max(1, Math.ceil(dist(a, p.raw) / spacingOf(el)));
         el.points = Array.from({ length: n + 1 }, (_, i) => ({ x: a.x + ((p.raw.x - a.x) * i) / n, y: a.y + ((p.raw.y - a.y) * i) / n, seed: Math.random() }));
       }
+      sample(p);
       ed.activeLayer!.elements.push(el); // live in the layer so layer order is correct while painting
       ed.touch();
     },
     move(ed, p) {
       if (!el) return;
+      sample(p);
       const last = el.points[el.points.length - 1];
       if (dist(p.raw, last) > spacingOf(el)) { el.points.push({ x: p.raw.x, y: p.raw.y, seed: Math.random() }); ed.touch(); }
     },

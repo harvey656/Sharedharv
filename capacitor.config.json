@@ -1,0 +1,11 @@
+{
+  "appId": "com.dungeonstudio.pro",
+  "appName": "Dungeon Studio Pro",
+  "webDir": "dist",
+  "backgroundColor": "#1e1e1e",
+  "android": { "allowMixedContent": false, "backgroundColor": "#1e1e1e" },
+  "plugins": {
+    "Keyboard": { "resize": "native", "resizeOnFullScreen": true },
+    "StatusBar": { "style": "DARK", "backgroundColor": "#1e1e1e" }
+  }
+}

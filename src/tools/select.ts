@@ -103,7 +103,7 @@ export function createSelectTool(): Tool {
       }
       const hit = pickElement(ed.doc, p.raw.x, p.raw.y, 5 / ed.view.zoom);
       if (hit) {
-        if (p.shift) {
+        if (p.shift || ed.multiSelect) {
           ed.toggleSelect(hit.el.id);
           if (!ed.selection.includes(hit.el.id)) return;
         } else if (!ed.selection.includes(hit.el.id)) ed.select([hit.el.id]);
@@ -118,8 +118,8 @@ export function createSelectTool(): Tool {
         if (!prim) return;
         mode = { kind: 'move', start: p.raw, originals, anchor: anchorOf(prim), bounds: [...originals.values()].reduce<Rect | null>((a, e) => unionRect(a, elementBounds(e, ed.assets)), null)!, snappable: prim.type !== 'terrain', moved: false };
       } else {
-        mode = { kind: 'marquee', start: p.raw, end: p.raw, base: p.shift ? [...ed.selection] : [] };
-        if (!p.shift) ed.clearSelection();
+        mode = { kind: 'marquee', start: p.raw, end: p.raw, base: p.shift || ed.multiSelect ? [...ed.selection] : [] };
+        if (!p.shift && !ed.multiSelect) ed.clearSelection();
       }
     },
 

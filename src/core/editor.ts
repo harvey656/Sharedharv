@@ -28,6 +28,10 @@ export class Editor {
   readonly tools: Record<ToolId, Tool> = createTools();
 
   selection: string[] = [];
+  /** Touch: taps add to the selection instead of replacing it. */
+  multiSelect = false;
+  /** Snap reach in screen px (larger on touch). */
+  snapReach = 8;
   activeLayerId = '';
   tool: ToolId = 'box';
   options: ToolOptions = {
@@ -249,6 +253,21 @@ export class Editor {
     this.commit();
   }
 
+  /** Paste with the copied group centred on a world point. */
+  pasteAt(at: Pt): void {
+    if (!this.clipboard.length) return;
+    let r: Rect | null = null;
+    for (const e of this.clipboard) r = unionRect(r, elementBounds(e, this.assets));
+    const s = this.snapPoint(at);
+    const dx = s.x - (r ? r.x + r.w / 2 : 0), dy = s.y - (r ? r.y + r.h / 2 : 0);
+    const layer = this.activeLayer;
+    if (!layer || layer.locked) { this.toast('Select an unlocked layer to paste into.'); return; }
+    const copies = this.clipboard.map((e) => { const c = cloneElement(e); translateElement(c, dx, dy); return c; });
+    layer.elements.push(...copies);
+    this.select(copies.map((c) => c.id));
+    this.commit();
+  }
+
   nudge(dx: number, dy: number): void {
     let moved = false;
     for (const el of this.selectedElements()) {
@@ -434,7 +453,7 @@ export class Editor {
   snapSmart(p: Pt, exclude: readonly string[] = []): Pt {
     if (!this.view.snap) { this.setGuides(null); return { x: p.x, y: p.y }; }
     const lines = collectLines(this.doc.layers, this.assets, new Set(exclude));
-    const thr = 8 / this.view.zoom;
+    const thr = this.snapReach / this.view.zoom;
     const hx = nearest([p.x], lines.xs, thr), hy = nearest([p.y], lines.ys, thr);
     const g = this.snapPoint(p);
     this.setGuides(hx || hy ? { x: hx?.line ?? null, y: hy?.line ?? null } : null);
@@ -443,7 +462,7 @@ export class Editor {
   /** Shift a moving rectangle so its edges/centre align with other elements; returns the adjusted delta or null. */
   snapRectMove(r: Rect, dx: number, dy: number, exclude: readonly string[]): { dx: number; dy: number } | null {
     const lines = collectLines(this.doc.layers, this.assets, new Set(exclude));
-    const thr = 8 / this.view.zoom;
+    const thr = this.snapReach / this.view.zoom;
     const pr = rectProbes({ ...r, x: r.x + dx, y: r.y + dy });
     const hx = nearest(pr.xs, lines.xs, thr), hy = nearest(pr.ys, lines.ys, thr);
     this.setGuides(hx || hy ? { x: hx?.line ?? null, y: hy?.line ?? null } : null);

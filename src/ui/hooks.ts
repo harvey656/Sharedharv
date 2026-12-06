@@ -18,3 +18,10 @@ export function useUI(): typeof uiStore {
   useEffect(() => uiStore.subscribe(() => set((n) => n + 1)), []);
   return uiStore;
 }
+
+import { device } from './device';
+export function useDevice(): typeof device {
+  const [, set] = useState(0);
+  useEffect(() => device.subscribe(() => set((n) => n + 1)), []);
+  return device;
+}

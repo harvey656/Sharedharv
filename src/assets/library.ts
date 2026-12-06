@@ -1,4 +1,5 @@
 import { diag } from '../core/diag';
+import { perf } from '../core/perf';
 import type { AssetCategory, EmitterEl, Material } from '../core/types';
 import { fxParamsOf, CUSTOM_FX } from '../core/fx';
 import type { AssetLookup, AssetMeta } from '../core/elements';
@@ -16,7 +17,6 @@ function applyMeta(asset: Asset, meta: Record<string, unknown>): void {
 }
 
 const MAX_IMAGES = 500;   // decoded full-size images kept in memory
-const MAX_IMAGE_PIXELS = 48_000_000; // ~190 MB of decoded art
 const MAX_THUMBS = 4000;  // preview strings kept in memory
 
 /** A decoded picture we can draw from, plus its size. Done off the main thread where the browser allows. */
@@ -204,7 +204,7 @@ export class AssetLibrary implements AssetLookup {
     const old = this.imgs.get(id);
     if (old) this.imgPixels -= px(old);
     this.imgs.set(id, img); this.imgPixels += px(img);
-    while ((this.imgs.size > MAX_IMAGES || this.imgPixels > MAX_IMAGE_PIXELS) && this.imgs.size > 1) {
+    while ((this.imgs.size > MAX_IMAGES || this.imgPixels > perf.caps.imagePixels) && this.imgs.size > 1) {
       const k = this.imgs.keys().next().value as string;
       this.imgPixels -= px(this.imgs.get(k)!); this.imgs.delete(k); this.patterns.delete(k);
     }
@@ -440,7 +440,7 @@ export class AssetLibrary implements AssetLookup {
         if (done % 16 === 0) await new Promise((r) => setTimeout(r, 0)); // let the UI breathe
       }
     };
-    await Promise.all(Array.from({ length: Math.min(6, entries.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(perf.caps.importWorkers, entries.length) }, worker));
     await flush();
     this.trimThumbs();
     added.push(...slots.flat());

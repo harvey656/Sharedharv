@@ -20,7 +20,7 @@ export function DocTab() {
   );
 }
 
-function LevelTabs() {
+export function LevelTabs() {
   const ed = useEditor();
   useTopics(ed, 'doc', 'meta');
   const [editing, setEditing] = useState<number | null>(null);

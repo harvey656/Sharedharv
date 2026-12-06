@@ -14,6 +14,8 @@ export interface Pointer {
   free: boolean;
   button: number;
   pressure: number;
+  /** Stylus input (pressure is meaningful). */
+  pen?: boolean;
 }
 
 export interface Tool {

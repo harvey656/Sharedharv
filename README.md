@@ -46,6 +46,16 @@ Needs Node 18 or newer. After `npm run build`, `dist/index.html` is a single sel
 - Projects: `.dps` JSON (v2, assets embedded). Original-app files still load. Autosave with crash recovery.
 - Export: PNG at any scale (size-guarded), Universal VTT (`.dd2vtt`) with walls, portals, lights and image.
 
+## Android and mobile
+
+The same code runs on phones and tablets. Screens under 600 px wide get a touch layout (bottom tool bar, options strip, bottom-sheet panels); tablets keep the docked panels with larger touch targets. Add `?ui=phone` or `?ui=desktop` to force one.
+
+- **Web app (PWA):** the `Publish web app` workflow deploys `dist` to GitHub Pages; open it in Chrome and choose *Install app*.
+- **APK:** the `Build Android app` workflow builds a signed APK on every `v*` tag and attaches it to the release. Locally: `npm run android:sync`, then open `android/` in Android Studio (or `npm run android:apk`).
+- **Signing:** set the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Without them the APK is signed with a debug key and cannot update one signed with your release key.
+- **Gestures:** one finger uses the active tool, two fingers pan and zoom, three-finger tap or swipe undoes, four-finger tap redoes, long-press on empty map opens a menu, and a magnifier follows the finger while placing points.
+- **Performance:** View ▸ Performance picks Auto, Low, Balanced or High, which caps imported-art memory, lighting quality and export size.
+
 ## Architecture
 
 - `src/core`: framework-free document model and `Editor` (pub/sub, history, selection, camera).

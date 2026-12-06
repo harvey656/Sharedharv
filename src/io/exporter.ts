@@ -1,3 +1,4 @@
+import { perf } from '../core/perf';
 import type { MapDoc } from '../core/types';
 import type { AssetLibrary } from '../assets/library';
 import { levelCount, levelDoc, levelName } from '../core/levels';
@@ -47,7 +48,7 @@ export function groupsOf(doc: MapDoc): string[] {
   return [...new Set(doc.layers.map((l) => l.group).filter(Boolean))];
 }
 
-export const MAX_ANIM_PIXELS = 90_000_000; // frames × width × height, to keep memory sane
+export const maxAnimPixels = () => perf.caps.animPixels; // frames × width × height, to keep memory sane
 
 export function frameCount(s: ExportSettings) { return Math.max(2, Math.round(s.fps * s.seconds)); }
 
@@ -63,7 +64,7 @@ export function settingsProblem(doc: MapDoc, s: ExportSettings): string | null {
   if (p) return p;
   if (s.kind === 'gif' || s.kind === 'webm') {
     const { w, h } = exportSize(doc, s.ppi);
-    if (frameCount(s) * w * h > MAX_ANIM_PIXELS) return `${frameCount(s)} frames of ${w}×${h}px is too much memory. Lower the pixels per square, length or frame rate.`;
+    if (frameCount(s) * w * h > maxAnimPixels()) return `${frameCount(s)} frames of ${w}×${h}px is too much memory. Lower the pixels per square, length or frame rate.`;
   }
   if ((s.kind === 'image' || s.kind === 'bundle') && !s.passes.length) return 'Choose at least one layer to export.';
   return null;

@@ -34,15 +34,18 @@ export function NumField({ value, onLive, onCommit, min, max, step = 1, label, w
     if (max !== undefined) n = Math.min(max, n);
     return n;
   };
+  const bump = (d: number) => { const n = parse(String(round((parseFloat(text) || 0) + d * step))); if (n !== null) { setText(String(round(n))); onLive?.(n); onCommit(n); } };
   return (
     <label class="ctl num">
       {label && <span class="ctl-label">{label}</span>}
+      <button type="button" class="num-step" tabIndex={-1} aria-label="Decrease" onClick={(e) => { e.preventDefault(); bump(-1); }}>−</button>
       <input
-        class="ps-input mono" type="number" style={{ width: `${width}px` }} value={text} min={min} max={max} step={step}
+        class="ps-input mono" type="number" inputMode={step % 1 ? 'decimal' : 'numeric'} style={{ width: `${width}px` }} value={text} min={min} max={max} step={step}
         onInput={(e) => { const s = (e.target as HTMLInputElement).value; setText(s); const n = parse(s); if (n !== null) onLive?.(n); }}
         onChange={(e) => { const n = parse((e.target as HTMLInputElement).value); if (n === null) setText(String(round(value))); else onCommit(n); }}
         onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
       />
+      <button type="button" class="num-step" tabIndex={-1} aria-label="Increase" onClick={(e) => { e.preventDefault(); bump(1); }}>+</button>
       {suffix && <span class="ctl-suffix">{suffix}</span>}
     </label>
   );

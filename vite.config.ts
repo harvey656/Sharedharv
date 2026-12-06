@@ -25,10 +25,10 @@ const singleFile = {
       .replace(/<link rel="modulepreload"[^>]*>\s*/g, '');
     const styles = css.map((c) => `<style>${String(c.source)}</style>`).join('\n');
     out = out
-      .replace('<head>', `<head>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'sha256-${hash}'; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'" />`)
-      .replace('</head>', `${styles}\n  </head>`)
-      .replace('</body>', `<script type="module">${code}</script>\n  </body>`);
+      .replace('<head>', () => `<head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'sha256-${hash}'; connect-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'" />`)
+      .replace('</head>', () => `${styles}\n  </head>`)
+      .replace('</body>', () => `<script type="module">${code}</script>\n  </body>`);
     html.source = out;
     for (const f of [js, ...css]) delete bundle[f.fileName];
     for (const k of Object.keys(bundle)) if (k.endsWith('.map')) delete bundle[k];
@@ -38,6 +38,6 @@ const singleFile = {
 export default defineConfig({
   base: './',
   plugins: [preact(), singleFile],
-  build: { target: 'es2022', sourcemap: false, cssCodeSplit: false, modulePreload: false },
+  build: { target: 'es2022', sourcemap: false, cssCodeSplit: false, modulePreload: false, rollupOptions: { output: { inlineDynamicImports: true } } },
   test: { environment: 'node', include: ['tests/**/*.test.ts'] },
 });

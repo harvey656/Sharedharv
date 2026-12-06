@@ -10,6 +10,7 @@ import { floorLevel } from '../core/material';
 import { renderLighting } from './lighting';
 import { drawWorld } from './world';
 import { diag } from '../core/diag';
+import { perf } from '../core/perf';
 import { blitSurface, getSurface, scaleOf } from './surface';
 
 /** What an export renders: the finished map or one isolated layer of it. */
@@ -145,7 +146,8 @@ export function renderScene(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: 
     const lights = opts.cycle !== undefined && amount > 0
       ? scene.lights.map((l) => ({ ...l, intensity: (l.intensity ?? 1) * flicker(opts.cycle!, phaseOf(l.id), amount) }))
       : scene.lights;
-    renderLighting(ctx, doc, assets, lights, scene.occluders, opts.live ?? opts.backdrop, opts.lightingQuality);
+    const live = opts.live ?? opts.backdrop;
+    renderLighting(ctx, doc, assets, lights, scene.occluders, live, live && !opts.lightingQuality ? perf.lighting(doc.lighting.quality) : opts.lightingQuality);
   }
   mark('lighting', tLight);
   const tFx = diag.on ? performance.now() : 0;

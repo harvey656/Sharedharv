@@ -11,7 +11,7 @@ import { LayersPanel } from '../panels/LayersPanel';
 import { WorldPanel } from '../panels/WorldPanel';
 import { ExternalLink, PanelRight, X } from '../icons';
 
-const PANELS: Record<PanelId, () => ComponentChildren> = {
+export const PANELS: Record<PanelId, () => ComponentChildren> = {
   assets: () => <AssetPanel />,
   inspector: () => <InspectorPanel />,
   layers: () => <LayersPanel />,

@@ -1,7 +1,9 @@
 import type { Editor } from '../core/editor';
 import { clearAutosave } from '../io/autosave';
 import { openProjectText, serializeProjectFull } from '../io/project';
-import { openProjectFile, readProjectPath, saveProjectFile } from '../io/platform';
+import { isNative, openProjectFile, readProjectPath, saveProjectFile, shareFile } from '../io/platform';
+import { saveToLibrary } from '../io/projects';
+import { device } from './device';
 import { safeName } from '../io/export';
 import { uiStore } from './ui-store';
 import { levelHasContent, levelName } from '../core/levels';
@@ -23,7 +25,21 @@ export async function guardUnsaved(ed: Editor, verb = 'continue'): Promise<boole
   return true;
 }
 
+/** Phones, tablets and the installed app keep projects in the app library instead of a file path. */
+export const useLibrary = () => isNative() || device.form === 'phone' || (device.touch && !window.dsp && !('showSaveFilePicker' in window));
+
 export async function saveProject(ed: Editor, saveAs: boolean): Promise<boolean> {
+  if (useLibrary()) {
+    if (saveAs) return shareProject(ed);
+    try {
+      const cur = ed.fileToken as { lib?: string } | null;
+      const id = await saveToLibrary(ed, cur?.lib ?? null);
+      ed.fileName = ed.doc.title; ed.fileToken = { lib: id };
+      ed.dirty = false; ed.emit('meta'); void clearAutosave();
+      ed.toast('Saved');
+      return true;
+    } catch (err) { ed.toast(`Could not save: ${err instanceof Error ? err.message : err}`); return false; }
+  }
   try {
     const res = await saveProjectFile(await serializeProjectFull(ed), safeName(ed.doc.title), ed.fileToken, saveAs || !ed.fileName);
     if (!res) return false;
@@ -39,7 +55,16 @@ export async function saveProject(ed: Editor, saveAs: boolean): Promise<boolean>
   }
 }
 
+/** Sends a .dps copy to the share sheet (Files, Drive, chat…). */
+export async function shareProject(ed: Editor): Promise<boolean> {
+  try {
+    const text = await serializeProjectFull(ed);
+    return await shareFile(new Blob([text], { type: 'application/json' }), `${safeName(ed.doc.title)}.dps`, ed.doc.title);
+  } catch (err) { ed.toast(`Could not share: ${err instanceof Error ? err.message : err}`); return false; }
+}
+
 export async function openProject(ed: Editor, preloaded?: { name: string; text: string; token: unknown } | null): Promise<void> {
+  if (!preloaded && useLibrary()) { uiStore.open('library'); return; }
   if (!(await guardUnsaved(ed, 'open another project'))) return;
   try {
     const f = preloaded ?? (await openProjectFile());

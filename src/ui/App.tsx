@@ -1,6 +1,10 @@
 import { useEffect } from 'preact/hooks';
 import type { Editor } from '../core/editor';
-import { EditorContext, useUI } from './hooks';
+import { EditorContext, useDevice, useUI } from './hooks';
+import { MobileShell } from './mobile/MobileApp';
+import { LibraryDialog } from './dialogs/LibraryDialog';
+import { PerfDialog } from './dialogs/PerfDialog';
+import { initNative } from './native';
 import { MenuBar } from './MenuBar';
 import { Toolbar } from './Toolbar';
 import { OptionsBar } from './OptionsBar';
@@ -27,6 +31,12 @@ function useSession(ed: Editor) {
   useEffect(() => { initUpdates(); }, []);
   useEffect(() => {
     const off = installShortcuts(ed);
+    const offNative = initNative(ed);
+    const reveal = (e: FocusEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && document.documentElement.classList.contains('touch')) setTimeout(() => t.scrollIntoView({ block: 'center', behavior: 'smooth' }), 320);
+    };
+    document.addEventListener('focusin', reveal);
 
     // The imported-art library persists across sessions and projects; only its details load at launch.
     // Recovery waits for it so the recovered map finds its art.
@@ -59,32 +69,39 @@ function useSession(ed: Editor) {
     window.dsp?.onOpenPath((p) => void openPath(ed, p));
     window.dsp?.onBeforeClose(async () => { if (await guardUnsaved(ed, 'close')) window.dsp!.closeNow(); });
 
-    return () => { off(); offDoc(); window.removeEventListener('beforeunload', beforeUnload); clearTimeout(timer); };
+    return () => { off(); offNative(); document.removeEventListener('focusin', reveal); offDoc(); window.removeEventListener('beforeunload', beforeUnload); clearTimeout(timer); };
   }, [ed]);
 }
 
 export function App({ editor }: { editor: Editor }) {
   useSession(editor);
   const ui = useUI();
+  const dev = useDevice();
   return (
     <EditorContext.Provider value={editor}>
-      <div class="app">
-        <MenuBar />
-        <OptionsBar />
-        <div class="workspace">
-          <Toolbar />
-          <Sidebar side="left" />
-          <main class="center">
-            <DocTab />
-            <Viewport />
-          </main>
-          <Sidebar side="right" />
-        </div>
-        <StatusBar />
-        <FloatLayer />
+      <div class={`app ${dev.form === 'phone' ? 'phone' : ''}`}>
+        {dev.form === 'phone' ? <MobileShell /> : (
+          <>
+            <MenuBar />
+            <OptionsBar />
+            <div class="workspace">
+              <Toolbar />
+              <Sidebar side="left" />
+              <main class="center">
+                <DocTab />
+                <Viewport />
+              </main>
+              <Sidebar side="right" />
+            </div>
+            <StatusBar />
+            <FloatLayer />
+          </>
+        )}
         <Toast />
         <DropOverlay />
         <DiagHud />
+        {ui.dialog === 'library' && <LibraryDialog />}
+        {ui.dialog === 'perf' && <PerfDialog />}
         {ui.dialog === 'new' && <NewMapDialog />}
         {ui.dialog === 'import' && <ImportDialog />}
         {ui.dialog === 'mapgen' && <MapGenDialog />}

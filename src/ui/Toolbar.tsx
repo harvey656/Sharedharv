@@ -3,7 +3,7 @@ import { useEditor, useTopics } from './hooks';
 import { Footprints, Sparkles, BrickWall, Circle, DoorOpen, Eraser, Flame, Hand, MousePointer2, Paintbrush, Pentagon, Ruler, Square, Stamp, Minus, Type } from './icons';
 import type { ComponentType } from 'preact';
 
-const TOOLS: { id: ToolId; label: string; key: string; Icon: ComponentType<{ size?: number }> }[] = [
+export const TOOLS: { id: ToolId; label: string; key: string; Icon: ComponentType<{ size?: number }> }[] = [
   { id: 'select', label: 'Select / Move / Transform', key: 'V', Icon: MousePointer2 },
   { id: 'box', label: 'Room Box', key: 'B', Icon: Square },
   { id: 'ellipse', label: 'Ellipse Room', key: 'C', Icon: Circle },

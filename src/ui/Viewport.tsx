@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'preact/hooks';
-import { useEditor, useTopics } from './hooks';
+import { useDevice, useEditor, useTopics } from './hooks';
 import { findElement } from '../core/elements';
 import { fontStack, labelBox } from '../core/labels';
 import { ViewportController } from './viewport-controller';
+import { TouchOverlay } from './mobile/Touch';
+import { device } from './device';
 
 declare global { interface Window { __viewport?: ViewportController } }
 
@@ -13,7 +15,15 @@ function LabelEditor() {
   const ref = useRef<HTMLTextAreaElement>(null);
   const id = ed.editingLabel;
   const el = id ? findElement(ed.doc, id)?.el : null;
-  useEffect(() => { ref.current?.focus(); ref.current?.select(); }, [id]);
+  useEffect(() => {
+    ref.current?.focus(); ref.current?.select();
+    // With the on-screen keyboard up, keep the label in the top part of the view.
+    if (id && device.touch) setTimeout(() => {
+      const e = findElement(ed.doc, id)?.el; if (!e || e.type !== 'label') return;
+      const sy = ed.worldToScreen(e.x, e.y).y, lim = ed.viewport.h * 0.45;
+      if (sy > lim) ed.panBy(0, lim - sy);
+    }, 350);
+  }, [id]);
   if (!id || !el || el.type !== 'label') return null;
   const z = ed.view.zoom, c = ed.worldToScreen(el.x, el.y), box = labelBox(el);
   const lines = el.text.split('\n').length;
@@ -36,6 +46,7 @@ function LabelEditor() {
 
 export function Viewport() {
   const ed = useEditor();
+  useDevice();
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
 
@@ -50,6 +61,7 @@ export function Viewport() {
       class="viewport checkerboard" ref={host}>
       <canvas ref={canvas} data-testid="battlemap" />
       <LabelEditor />
+      {device.touch && <TouchOverlay />}
     </div>
   );
 }
