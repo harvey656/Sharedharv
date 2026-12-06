@@ -1,6 +1,6 @@
 /** Per-user asset favourites and recents, persisted outside the project file. */
 const KEY = 'dsp.assetPrefs';
-const MAX_RECENT = 8;
+const MAX_RECENT = 120; // kept per user; the Recent tab shows the newest 10 of each type
 
 interface Prefs { favs: string[]; recent: string[] }
 let state: Prefs = { favs: [], recent: [] };

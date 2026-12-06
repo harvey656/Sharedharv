@@ -50,14 +50,16 @@ const UNSUPPORTED: Record<string, string> = {
   dungeondraft_map: 'Dungeondraft maps cannot be read; export the map as an image',
 };
 
+/** Whole-word match (plural allowed), so "Fireplace" is not "fire" and "Footsteps" is not "step". */
+const W = (words: string) => new RegExp(`(^|[^a-z])(${words})(e?s)?($|[^a-z])`);
 const GENERIC: { cat: AssetCategory; re: RegExp }[] = [
-  { cat: 'portals', re: /door|window|portal|gate|entrance/ },
-  { cat: 'stairs', re: /stair|step|ladder/ },
-  { cat: 'lights', re: /light|torch|gobo|aura|lamp/ },
-  { cat: 'fx', re: /^(fx|effects?|particles?)$|smoke|fire|dust|mist|fog/ },
-  { cat: 'walls', re: /wall|fence|barrier|masonry|border/ },
-  { cat: 'tiles', re: /floor|tile|terrain|ground|carpet|texture|fill|bitmap fill|pattern|path|road|water|grass|cave/ },
-  { cat: 'objects', re: /object|prop|token|stamp|furniture|decor|tree|item|symbol|monster|npc|creature|vehicle|building|castle/ },
+  { cat: 'portals', re: W('door|window|portal|gate|entrance') },
+  { cat: 'stairs', re: W('stair|step|ladder|staircase') },
+  { cat: 'lights', re: W('light|torch|gobo|aura|lamp') },
+  { cat: 'fx', re: W('fx|effect|particle|smoke|fire|dust|mist|fog') },
+  { cat: 'walls', re: W('wall|fence|barrier|masonry|border') },
+  { cat: 'tiles', re: W('floor|tile|terrain|ground|carpet|texture|fill|bitmap fill|pattern|path|road|water|grass|cave') },
+  { cat: 'objects', re: W('object|prop|token|stamp|furniture|decor|tree|item|symbol|monster|npc|creature|vehicle|building|castle') },
 ];
 
 const classifyByName = (folders: string[]): AssetCategory | null => {

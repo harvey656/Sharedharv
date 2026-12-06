@@ -4,8 +4,9 @@ import { useEditor, useUI } from '../hooks';
 import { Check, ColorField, Modal, NumField, Select } from '../controls';
 import { uiStore } from '../ui-store';
 import { SHORTCUT_TABLE } from '../shortcuts';
-import { collectDropped, type ImportEntry } from '../../assets/importing';
-import { importEntries, exportPack, exportDungeondraft } from '../importer';
+import { collectDropped } from '../../assets/importing';
+import { autoPreview, exportDungeondraft, exportPack, groupKey, groupsOf, runStaged, stageEntries } from '../importer';
+import { X } from '../icons';
 import { PACK_KINDS } from '../../core/packs';
 import { MAX_SQUARES, MIN_SQUARES } from '../../core/doc';
 
@@ -40,6 +41,9 @@ export function NewMapDialog() {
 }
 
 // ------------------------------------------------------------------ Import
+const CAT_LABEL: Record<AssetCategory, string> = { tiles: 'Floors', walls: 'Walls', objects: 'Objects', lights: 'Lights', fx: 'FX', portals: 'Doors', stairs: 'Stairs' };
+const CATS: AssetCategory[] = ['tiles', 'walls', 'objects', 'lights', 'fx', 'portals', 'stairs'];
+
 export function ImportDialog() {
   const ed = useEditor();
   const ui = useUI();
@@ -49,56 +53,94 @@ export function ImportDialog() {
   const files = useRef<HTMLInputElement>(null);
   const dir = useRef<HTMLInputElement>(null);
 
-  const run = async (entries: ImportEntry[]) => {
-    if (!entries.length) { ed.toast('No image files found (PNG, JPG, WebP, SVG, GIF).'); return; }
-    setBusy(true);
-    try { if (await importEntries(ed, entries, s)) uiStore.close(); } finally { setBusy(false); }
-  };
+  const groups = groupsOf(ui.staged);
+  const active = groups.filter((g) => ui.groupCat[g.key] !== 'skip');
+  const count = active.reduce((n, g) => n + g.entries.length, 0);
+
+  const addList = (list: File[], folder: boolean) => void stageEntries(list.map((file) => {
+    const rel = (file as File & { webkitRelativePath?: string }).webkitRelativePath;
+    return { file, path: folder && rel ? rel.split('/').slice(0, -1) : [] };
+  }));
   const fromInput = (folder: boolean) => (e: Event) => {
     const input = e.target as HTMLInputElement;
     const list = Array.from(input.files ?? []);
     input.value = '';
-    void run(list.map((file) => {
-      const rel = (file as File & { webkitRelativePath?: string }).webkitRelativePath;
-      return { file, path: folder && rel ? rel.split('/').slice(0, -1) : [] };
-    }));
+    addList(list, folder);
   };
-  const cats: { value: AssetCategory; label: string }[] = [
-    { value: 'tiles', label: 'Seamless floor / terrain tile' }, { value: 'walls', label: 'Wall texture tile' },
-    { value: 'objects', label: 'Placeable object / token stamp' }, { value: 'lights', label: 'Light gobo / aura' },
-    { value: 'fx', label: 'Particle sprite (smoke, fire, dust…)' }, { value: 'portals', label: 'Door / window art' }, { value: 'stairs', label: 'Stairs art' },
-  ];
+  const go = async () => {
+    setBusy(true);
+    try { if (await runStaged(ed)) { uiStore.clearStaged(); uiStore.close(); } } finally { setBusy(false); }
+  };
+  const close = () => { uiStore.clearStaged(); uiStore.close(); };
+
+  const catOpts: { value: AssetCategory | 'auto'; label: string }[] = [{ value: 'auto', label: 'Auto-detect from folder names' }, ...CATS.map((c) => ({ value: c, label: CAT_LABEL[c] }))];
+  const effective = (key: string) => ui.groupCat[key] ?? s.category;
   return (
-    <Modal title="Import Custom Art" width={560} onClose={() => uiStore.close()} footer={<><button class="btn" onClick={() => void exportPack(ed)}>Export asset pack…</button><button class="btn" onClick={() => void exportDungeondraft(ed)}>Dungeondraft pack…</button><button class="btn" onClick={() => uiStore.close()}>Close</button></>}>
+    <Modal title="Import Art" width={620} onClose={close} footer={<>
+      <button class="btn" onClick={() => void exportPack(ed)}>Export asset pack…</button>
+      <button class="btn" onClick={() => void exportDungeondraft(ed)}>Dungeondraft pack…</button>
+      <span class="grow" />
+      {ui.staged.length > 0 && <button class="btn" onClick={() => uiStore.clearStaged()}>Clear</button>}
+      <button class="btn" onClick={close}>Close</button>
+      <button class="btn primary" disabled={!count || busy || ui.reading} onClick={() => void go()}>{busy ? 'Importing…' : count ? `Import ${count} file${count === 1 ? '' : 's'}` : 'Import'}</button>
+    </>}>
       <div class="form-grid">
-        <p class="dim">Import images or a whole folder. Folders become a collapsible tree in the library; folders named “Floors”, “Walls”, “Objects”, “Lights”, “FX”, “Doors” or “Stairs” are sorted automatically. Imported art is saved inside your project file.</p>
-        <Select label="Default category" value={s.category} options={cats} onChange={(v) => uiStore.patchImport({ category: v })} />
-        <Check checked={s.autoDetect} onChange={(v) => uiStore.patchImport({ autoDetect: v })} label="Auto-sort subfolders by name (Floors/, Walls/, Objects/…)" />
+        <div
+          class={`dropzone ${over ? 'over' : ''}`}
+          onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+          onDrop={async (e) => { e.preventDefault(); e.stopPropagation(); setOver(false); if (e.dataTransfer) void stageEntries(await collectDropped(e.dataTransfer)); }}
+        >
+          <div>{ui.reading ? 'Reading…' : 'Drop files, folders or .zip packs here; add as many as you like'}</div>
+          <div class="row center">
+            <button class="btn" onClick={() => files.current?.click()}>Add files…</button>
+            <button class="btn" onClick={() => dir.current?.click()}>Add folder…</button>
+          </div>
+        </div>
+        <input ref={files} type="file" accept="image/*,.zip,.json" multiple hidden onChange={fromInput(false)} />
+        <input ref={(el) => { dir.current = el; el?.setAttribute('webkitdirectory', ''); }} type="file" hidden onChange={fromInput(true)} />
+
+        {groups.length > 0 && (
+          <div class="stage-list" role="list">
+            {groups.map((g) => {
+              const eff = effective(g.key);
+              const skip = ui.groupCat[g.key] === 'skip';
+              const prev = eff === 'auto' && !skip ? Object.entries(autoPreview(g.entries)).map(([c, n]) => `${CAT_LABEL[c as AssetCategory]} ${n}`).join(' · ') : '';
+              return (
+                <div class={`stage-row ${skip ? 'skipped' : ''}`} key={g.key} role="listitem">
+                  <div class="grow">
+                    <div class="stage-name" title={g.key}>{g.key}</div>
+                    <div class="dim">{g.entries.length} file{g.entries.length === 1 ? '' : 's'}{prev ? ` · ${prev}` : ''}</div>
+                  </div>
+                  <select class="ps-input" aria-label={`Category for ${g.key}`} value={ui.groupCat[g.key] ?? 'default'}
+                    onChange={(e) => { const v = (e.target as HTMLSelectElement).value; uiStore.setGroupCat(g.key, v === 'default' ? null : (v as AssetCategory | 'auto' | 'skip')); }}>
+                    <option value="default">Same as default</option>
+                    {catOpts.map((o) => <option value={o.value}>{o.label}</option>)}
+                    <option value="skip">Skip</option>
+                  </select>
+                  <button class="icon-btn" title="Remove" aria-label={`Remove ${g.key}`} onClick={() => uiStore.setStaged(ui.staged.filter((e) => groupKey(e) !== g.key))}><X size={13} /></button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <Select label="Default category" value={s.category} options={catOpts} onChange={(v) => uiStore.patchImport({ category: v })} />
         {(s.category === 'tiles' || s.category === 'walls') && (
           <NumField label="Texture covers" value={s.tileSquares} min={0.25} max={20} step={0.25} onCommit={(v) => uiStore.patchImport({ tileSquares: v })} suffix="squares per repeat" />
         )}
         {s.category === 'objects' && <Check checked={s.blocksLight} onChange={(v) => uiStore.patchImport({ blocksLight: v })} label="Imported objects cast light & sun shadows" />}
-        <Select label="Pack type" value={s.pack} options={PACK_KINDS} onChange={(v) => uiStore.patchImport({ pack: v })} />
-        <div class="row">
-          <NumField label="Slice sheet" value={s.sliceCols} min={1} max={32} onCommit={(v) => uiStore.patchImport({ sliceCols: Math.round(v) })} suffix="cols" />
-          <NumField value={s.sliceRows} min={1} max={32} onCommit={(v) => uiStore.patchImport({ sliceRows: Math.round(v) })} suffix="rows" />
-        </div>
-        <label class="field"><span>Target folder</span><input class="ps-input" placeholder="e.g. My Pack/Dungeon" value={s.folder} onInput={(e) => uiStore.patchImport({ folder: (e.target as HTMLInputElement).value })} /></label>
-        <label class="field"><span>Asset name (single file)</span><input class="ps-input" placeholder="optional" value={s.name} onInput={(e) => uiStore.patchImport({ name: (e.target as HTMLInputElement).value })} /></label>
-
-        <div
-          class={`dropzone ${over ? 'over' : ''}`}
-          onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
-          onDrop={async (e) => { e.preventDefault(); setOver(false); if (e.dataTransfer) await run(await collectDropped(e.dataTransfer)); }}
-        >
-          <div>{busy ? 'Importing…' : 'Drop files or folders here'}</div>
-          <div class="row center">
-            <button class="btn" disabled={busy} onClick={() => files.current?.click()}>Choose files or .zip…</button>
-            <button class="btn" disabled={busy} onClick={() => dir.current?.click()}>Choose a folder…</button>
+        <details class="more">
+          <summary>More options</summary>
+          <div class="form-grid">
+            <Select label="Pack type" value={s.pack} options={PACK_KINDS} onChange={(v) => uiStore.patchImport({ pack: v })} />
+            <div class="row">
+              <NumField label="Slice sheet" value={s.sliceCols} min={1} max={32} onCommit={(v) => uiStore.patchImport({ sliceCols: Math.round(v) })} suffix="cols" />
+              <NumField value={s.sliceRows} min={1} max={32} onCommit={(v) => uiStore.patchImport({ sliceRows: Math.round(v) })} suffix="rows" />
+            </div>
+            <label class="field"><span>Target folder</span><input class="ps-input" placeholder="e.g. My Pack/Dungeon" value={s.folder} onInput={(e) => uiStore.patchImport({ folder: (e.target as HTMLInputElement).value })} /></label>
+            <label class="field"><span>Asset name (single file)</span><input class="ps-input" placeholder="optional" value={s.name} onInput={(e) => uiStore.patchImport({ name: (e.target as HTMLInputElement).value })} /></label>
           </div>
-        </div>
-        <input ref={files} type="file" accept="image/*,.zip,.json" multiple hidden onChange={fromInput(false)} />
-        <input ref={dir} type="file" hidden onChange={fromInput(true)} {...({ webkitdirectory: '', directory: '' } as object)} />
+        </details>
       </div>
     </Modal>
   );

@@ -249,3 +249,16 @@ kbd { background: #1c1c1e; border: 1px solid #484848; border-bottom-width: 2px; 
 .progress { height: 8px; background: #2a2a2d; border-radius: 4px; overflow: hidden; }
 .progress > div { height: 100%; background: #0ea5e9; transition: width .2s; }
 .bad-text { color: #f87171; }
+
+.drop-overlay { position: fixed; inset: 0; z-index: 80; pointer-events: none; display: flex; align-items: center; justify-content: center; background: #0ea5e91f; border: 3px dashed var(--accent2); font-size: 18px; color: #fff; }
+.drop-overlay span { background: #000a; padding: 8px 18px; border-radius: 6px; }
+.stage-list { display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow: auto; border: 1px solid var(--border); border-radius: 4px; padding: 4px; background: #1b1b1d; }
+.stage-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 3px; background: #252528; }
+.stage-row.skipped { opacity: .45; }
+.stage-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; }
+.more > summary { cursor: pointer; color: var(--muted); margin-bottom: 6px; }
+.recent-head { padding: 6px 8px 2px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.asset-grid.recent { padding-left: 8px; }
+.tab { padding-left: 2px; padding-right: 2px; }
+.tabs { overflow: hidden; }
+.tab { flex: 1 1 auto; min-width: 0; font-size: 10.5px; padding: 6px 3px; }

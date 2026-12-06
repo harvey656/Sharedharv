@@ -31,7 +31,7 @@ export function detectCategory(segments: string[], fallback: AssetCategory, auto
 
 export const prettify = (s: string) => s.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
 
-export interface ImportEntry { file: File; path: string[]; hint?: ImportHint }
+export interface ImportEntry { file: File; path: string[]; hint?: ImportHint; /** Batch label (a zip's name); otherwise the top folder is used. */ group?: string }
 
 const MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', bmp: 'image/bmp', avif: 'image/avif' };
 export const mimeFor = (name: string) => MIME[name.split('.').pop()?.toLowerCase() ?? ''] ?? 'application/octet-stream';

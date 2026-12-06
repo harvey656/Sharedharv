@@ -1,5 +1,6 @@
 import type { PackKind } from '../core/packs';
 import type { AssetCategory } from '../core/types';
+import type { ImportEntry } from '../assets/importing';
 
 export type DialogId = 'new' | 'import' | 'export' | 'settings' | 'shortcuts' | 'about' | 'update';
 
@@ -11,7 +12,7 @@ export interface ConfirmRequest {
 }
 
 export interface ImportSettings {
-  category: AssetCategory; folder: string; name: string; autoDetect: boolean; blocksLight: boolean; tileSquares: number;
+  category: AssetCategory | 'auto'; folder: string; name: string; blocksLight: boolean; tileSquares: number;
   pack: PackKind; sliceCols: number; sliceRows: number;
 }
 
@@ -19,12 +20,20 @@ export interface ImportSettings {
 class UIStore {
   dialog: DialogId | null = null;
   confirm: ConfirmRequest | null = null;
-  importSettings: ImportSettings = { category: 'tiles', folder: '', name: '', autoDetect: true, blocksLight: true, tileSquares: 2, pack: 'auto', sliceCols: 1, sliceRows: 1 };
+  importSettings: ImportSettings = { category: 'tiles', folder: '', name: '', blocksLight: true, tileSquares: 2, pack: 'auto', sliceCols: 1, sliceRows: 1 };
+  /** Files waiting in the import dialog, and per-group category overrides ('skip' leaves a group out). */
+  staged: ImportEntry[] = [];
+  groupCat: Record<string, AssetCategory | 'auto' | 'skip'> = {};
+  reading = false;
   private fns = new Set<() => void>();
 
   subscribe = (fn: () => void) => { this.fns.add(fn); return () => { this.fns.delete(fn); }; };
   private emit() { this.fns.forEach((f) => f()); }
 
+  setStaged(staged: ImportEntry[]) { this.staged = staged; this.emit(); }
+  setGroupCat(group: string, c: AssetCategory | 'auto' | 'skip' | null) { const g = { ...this.groupCat }; if (c) g[group] = c; else delete g[group]; this.groupCat = g; this.emit(); }
+  setReading(b: boolean) { this.reading = b; this.emit(); }
+  clearStaged() { this.staged = []; this.groupCat = {}; this.emit(); }
   open(id: DialogId) { this.dialog = id; this.emit(); }
   close() { this.dialog = null; this.emit(); }
   patchImport(p: Partial<ImportSettings>) { this.importSettings = { ...this.importSettings, ...p }; this.emit(); }

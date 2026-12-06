@@ -49,6 +49,7 @@ export interface ImportOptions {
   category: AssetCategory;
   folder: string;          // override of the target folder ('' = derive from paths)
   autoDetect: boolean;     // sniff category from folder names
+  force?: boolean;         // the caller chose the category: never override it from folder or pack hints
   blocksLight: boolean;
   tileSquares: number;     // tiles/walls: squares covered by one texture repeat
   gridSize: number;
@@ -156,7 +157,7 @@ export class AssetLibrary implements AssetLookup {
     const grid = opts.gridSize;
     for (const { file, path, hint } of entries) {
       try {
-        const detected = hint ? { category: hint.category, segments: hint.folder } : detectCategory(path.length ? path : [], opts.category, opts.autoDetect && path.length > 0);
+        const detected = hint ? { category: opts.force ? opts.category : hint.category, segments: hint.folder } : detectCategory(path.length ? path : [], opts.category, !opts.force && opts.autoDetect && path.length > 0);
         const category = detected.category;
         let folder = opts.folder.trim();
         const derived = hint ? hint.folder.join('/') : detected.segments.map(prettify).filter(Boolean).join('/');

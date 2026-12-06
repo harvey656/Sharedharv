@@ -5,10 +5,9 @@ import { useEditor, useTopics } from '../hooks';
 import { uiStore } from '../ui-store';
 import { ChevronDown, ChevronRight, Folder, FolderOpen, FolderPlus, Search, Star, Trash2, Upload, X } from '../icons';
 import { assetPrefs } from '../../assets/prefs';
-import { collectDropped } from '../../assets/importing';
-import { importEntries } from '../importer';
 import { allElements } from '../../core/elements';
 
+const RECENT_PER_TYPE = 10;
 const TABS: { id: AssetCategory; label: string }[] = [
   { id: 'tiles', label: 'Floors' }, { id: 'walls', label: 'Walls' }, { id: 'objects', label: 'Objects' }, { id: 'lights', label: 'Lights' },
   { id: 'fx', label: 'FX' }, { id: 'portals', label: 'Doors' }, { id: 'stairs', label: 'Stairs' },
@@ -38,6 +37,7 @@ export function AssetPanel() {
   const ed = useEditor();
   useTopics(ed, 'assets', 'tool');
   const [tab, setTab] = useState<AssetCategory>('tiles');
+  const [recentView, setRecentView] = useState(false);
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [newFolder, setNewFolder] = useState<string | null>(null);
@@ -49,7 +49,7 @@ export function AssetPanel() {
   useEffect(() => ed.on('tool', () => {
     const map: Partial<Record<string, AssetCategory>> = { box: 'tiles', polygon: 'tiles', terrain: 'tiles', wall: 'walls', wallbox: 'walls', stamp: 'objects', light: 'lights', fx: 'fx', portal: 'portals', stairs: 'stairs' };
     const c = map[ed.tool];
-    if (c) setTab(c);
+    if (c) setTab(c); // stays on the Recent tab if that is where you are
   }), [ed]);
 
   const q = query.trim().toLowerCase();
@@ -81,7 +81,7 @@ export function AssetPanel() {
 
   const pick = (a: Asset) => { ed.chooseAsset(a); assetPrefs.touch(a.id); };
   const renderCard = (a: Asset) => (
-    <div key={a.id} class={`asset-card ${ed.selectedAsset[tab] === a.id ? 'selected' : ''}`}>
+    <div key={a.id} class={`asset-card ${ed.selectedAsset[a.category] === a.id ? 'selected' : ''}`}>
       <button class="asset-btn" title={a.name} onClick={() => pick(a)} data-asset={a.id}>
         <img src={a.thumbUrl} alt="" draggable={false} class={a.category === 'lights' ? 'light-thumb' : ''} />
         <span class="asset-name">{a.name}</span>
@@ -94,9 +94,11 @@ export function AssetPanel() {
   const all = ed.assets.list(tab);
   const byId = new Map(all.map((a) => [a.id, a]));
   const favs = assetPrefs.favs.map((id) => byId.get(id)).filter((a): a is Asset => !!a && (!q || a.name.toLowerCase().includes(q)));
-  const recent = q ? [] : assetPrefs.recent.map((id) => byId.get(id)).filter((a): a is Asset => !!a);
+  const quick = favs.slice(0, 12);
 
-  const quick = [...favs, ...recent.filter((a) => !favs.includes(a))].slice(0, 12);
+  // Recent tab: the newest few of each type, newest first.
+  const allById = new Map(TABS.flatMap((t) => ed.assets.list(t.id)).map((a) => [a.id, a]));
+  const recentByType = TABS.map((t) => ({ ...t, assets: assetPrefs.recent.map((id) => allById.get(id)).filter((a): a is Asset => !!a && a.category === t.id && (!q || a.name.toLowerCase().includes(q))).slice(0, RECENT_PER_TYPE) })).filter((g) => g.assets.length);
 
   const renderNode = (n: Node, depth: number) => {
     const key = `${tab}::${n.path}`;
@@ -130,16 +132,8 @@ export function AssetPanel() {
   };
 
   return (
-    <section
-      class={`panel assets ${over ? 'dropping' : ''}`} aria-label="Asset library"
-      onDragOver={(e) => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); setOver(true); } }}
-      onDragLeave={() => setOver(false)}
-      onDrop={async (e) => {
-        e.preventDefault(); setOver(false);
-        if (!e.dataTransfer) return;
-        const entries = await collectDropped(e.dataTransfer);
-        if (entries.length) await importEntries(ed, entries, { ...uiStore.importSettings, category: tab });
-      }}
+    <section class={`panel assets ${over ? 'dropping' : ''}`} aria-label="Asset library" data-import-cat={tab}
+      onDragOver={(e) => { if (e.dataTransfer?.types.includes('Files')) setOver(true); }} onDragLeave={() => setOver(false)} onDrop={() => setOver(false)}
     >
       <div class="panel-header">
         <span>Assets</span>
@@ -149,8 +143,9 @@ export function AssetPanel() {
         </span>
       </div>
       <div class="tabs" role="tablist">
+        <button role="tab" aria-selected={recentView} class={`tab ${recentView ? 'active' : ''}`} onClick={() => setRecentView(true)}>Recent</button>
         {TABS.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} class={`tab ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}>{t.label}</button>
+          <button key={t.id} role="tab" aria-selected={!recentView && tab === t.id} class={`tab ${!recentView && tab === t.id ? 'active' : ''}`} onClick={() => { setTab(t.id); setRecentView(false); }}>{t.label}</button>
         ))}
       </div>
       <div class="search"><Search size={12} /><input class="ps-input" placeholder="Search" value={query} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} aria-label="Search assets" /></div>
@@ -160,15 +155,27 @@ export function AssetPanel() {
           <button class="btn-mini" type="submit">Create</button>
         </form>
       )}
+      {recentView ? (
+        <div class="tree scroll" aria-label="Recently used">
+          {recentByType.length === 0 && <div class="empty">Nothing used yet</div>}
+          {recentByType.map((g) => (
+            <div key={g.id}>
+              <div class="recent-head">{g.label}</div>
+              <div class="asset-grid recent">{g.assets.map(renderCard)}</div>
+            </div>
+          ))}
+        </div>
+      ) : (
       <div class="tree scroll">
         {quick.length > 0 && <div class="asset-grid strip" aria-label="Favourites and recent">{quick.map(renderCard)}</div>}
         {tree.children.size === 0 && <div class="empty">{tab === 'portals' || tab === 'stairs' ? 'Import art to use instead of the drawn version' : '—'}</div>}
         {[...tree.children.values()].sort((a, b) => a.name.localeCompare(b.name)).map((n) => renderNode(n, 0))}
       </div>
+      )}
       <div class="active-asset">
         {active ? <img src={active.thumbUrl} alt="" /> : <div class="ph" />}
         <div class="grow aa-name">{active?.name ?? '—'}</div>
-        <button class="btn-mini" disabled={!active || !ed.selection.length} onClick={() => active && ed.applyAssetToSelection(active)} title="Apply to selection">Apply</button>
+        <button class="btn-mini" disabled={!active || !ed.selection.length} onClick={() => { if (active) { ed.applyAssetToSelection(active); assetPrefs.touch(active.id); } }} title="Apply to selection">Apply</button>
       </div>
     </section>
   );
