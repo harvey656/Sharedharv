@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { AssetCategory } from '../../core/types';
 import type { Asset } from '../../assets/asset';
 import { useEditor, useTopics } from '../hooks';
@@ -12,6 +12,11 @@ const TABS: { id: AssetCategory; label: string }[] = [
   { id: 'tiles', label: 'Floors' }, { id: 'walls', label: 'Walls' }, { id: 'objects', label: 'Objects' }, { id: 'lights', label: 'Lights' },
   { id: 'fx', label: 'FX' }, { id: 'portals', label: 'Doors' }, { id: 'stairs', label: 'Stairs' },
 ];
+
+const GAP = 5, FOLDER_H = 26;
+type VRow =
+  | { k: 'f'; key: string; n: Node; depth: number; y: number; h: number }
+  | { k: 'c'; key: string; assets: Asset[]; depth: number; cols: number; ch: number; y: number; h: number };
 
 interface Node { name: string; path: string; children: Map<string, Node>; assets: Asset[] }
 const newNode = (name: string, path: string): Node => ({ name, path, children: new Map(), assets: [] });
@@ -83,7 +88,7 @@ export function AssetPanel() {
   const renderCard = (a: Asset) => (
     <div key={a.id} class={`asset-card ${ed.selectedAsset[a.category] === a.id ? 'selected' : ''}`}>
       <button class="asset-btn" title={a.name} onClick={() => pick(a)} data-asset={a.id}>
-        <img src={a.thumbUrl} alt="" draggable={false} class={a.category === 'lights' ? 'light-thumb' : ''} />
+        <img src={ed.assets.thumb(a)} alt="" draggable={false} decoding="async" class={a.category === 'lights' ? 'light-thumb' : ''} />
         <span class="asset-name">{a.name}</span>
       </button>
       <button class={`asset-fav ${assetPrefs.isFav(a.id) ? 'on' : ''}`} title="Favourite" aria-label={`Favourite ${a.name}`} aria-pressed={assetPrefs.isFav(a.id)} onClick={() => assetPrefs.toggleFav(a.id)}><Star size={11} /></button>
@@ -91,42 +96,74 @@ export function AssetPanel() {
     </div>
   );
 
-  const all = ed.assets.list(tab);
-  const byId = new Map(all.map((a) => [a.id, a]));
-  const favs = assetPrefs.favs.map((id) => byId.get(id)).filter((a): a is Asset => !!a && (!q || a.name.toLowerCase().includes(q)));
+  const favs = assetPrefs.favs.map((id) => ed.assets.get(id)).filter((a): a is Asset => !!a && a.category === tab && (!q || a.name.toLowerCase().includes(q)));
   const quick = favs.slice(0, 12);
 
   // Recent tab: the newest few of each type, newest first.
-  const allById = new Map(TABS.flatMap((t) => ed.assets.list(t.id)).map((a) => [a.id, a]));
-  const recentByType = TABS.map((t) => ({ ...t, assets: assetPrefs.recent.map((id) => allById.get(id)).filter((a): a is Asset => !!a && a.category === t.id && (!q || a.name.toLowerCase().includes(q))).slice(0, RECENT_PER_TYPE) })).filter((g) => g.assets.length);
+  const recentAssets = assetPrefs.recent.map((id) => ed.assets.get(id)).filter((a): a is Asset => !!a && (!q || a.name.toLowerCase().includes(q)));
+  const recentByType = TABS.map((t) => ({ ...t, assets: recentAssets.filter((a) => a.category === t.id).slice(0, RECENT_PER_TYPE) })).filter((g) => g.assets.length);
 
-  const renderNode = (n: Node, depth: number) => {
-    const key = `${tab}::${n.path}`;
-    const isOpen = !collapsed.has(key);
-    return (
-      <div class="tree-node" key={key}>
-        <div class="tree-row" style={{ paddingLeft: `${6 + depth * 12}px` }}>
-          <button class="tree-toggle" onClick={() => toggle(key)} aria-expanded={isOpen}>
-            {isOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-            {isOpen ? <FolderOpen size={13} /> : <Folder size={13} />}
-            <span class="tree-name">{n.name}</span>
-            <span class="dim">{countAssets(n)}</span>
-          </button>
-          <span class="tree-actions">
-            <button class="icon-btn" title="Import into this folder" aria-label="Import into folder" onClick={() => importInto(n.path)}><Upload size={12} /></button>
-            {hasCustom(n) && <button class="icon-btn" title="Delete folder" aria-label="Delete folder" onClick={() => void removeFolder(n)}><Trash2 size={12} /></button>}
-          </span>
+  // Virtualised tree: only rows near the viewport are rendered, so thousands of assets stay fast.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState({ w: 290, h: 400, top: 0 });
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setView((v) => (v.w === el.clientWidth && v.h === el.clientHeight ? v : { ...v, w: el.clientWidth, h: el.clientHeight })));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [recentView]);
+
+  const layout = useMemo(() => {
+    const out: VRow[] = [];
+    let y = 0;
+    const cols = Math.max(2, Math.min(8, Math.floor(view.w / 96)));
+    const walk = (n: Node, depth: number) => {
+      const key = `${tab}::${n.path}`;
+      out.push({ k: 'f', key, n, depth, y, h: FOLDER_H }); y += FOLDER_H;
+      if (collapsed.has(key)) return;
+      for (const c of [...n.children.values()].sort((a, b) => a.name.localeCompare(b.name))) walk(c, depth + 1);
+      if (!n.assets.length) return;
+      const cell = (view.w - (8 + depth * 12) - 8 - GAP * (cols - 1)) / cols;
+      const ch = Math.max(48, Math.round(cell + 27));
+      for (let i = 0; i < n.assets.length; i += cols) { out.push({ k: 'c', key: `${key}#${i}`, assets: n.assets.slice(i, i + cols), depth, cols, ch, y, h: ch + GAP }); y += ch + GAP; }
+    };
+    for (const n of [...tree.children.values()].sort((a, b) => a.name.localeCompare(b.name))) walk(n, 0);
+    return { rows: out, total: y };
+  }, [tree, collapsed, view.w, tab]);
+
+  const vlistTop = scrollRef.current?.querySelector<HTMLElement>('.vlist')?.offsetTop ?? 0;
+  const visible = (() => {
+    const lo = view.top - vlistTop - 240, hi = view.top - vlistTop + view.h + 240;
+    const rows = layout.rows;
+    let a = 0, b = rows.length;
+    while (a < b) { const m = (a + b) >> 1; if (rows[m].y + rows[m].h < lo) a = m + 1; else b = m; }
+    const out: VRow[] = [];
+    for (let i = a; i < rows.length && rows[i].y <= hi; i++) out.push(rows[i]);
+    return out;
+  })();
+
+  const renderRow = (r: VRow) => {
+    if (r.k === 'c') {
+      return (
+        <div key={r.key} class="asset-grid vrow" style={{ top: `${r.y}px`, height: `${r.h}px`, paddingLeft: `${8 + r.depth * 12}px`, gridTemplateColumns: `repeat(${r.cols}, 1fr)`, '--ch': `${r.ch}px` }}>
+          {r.assets.map(renderCard)}
         </div>
-        {isOpen && (
-          <div class="tree-children">
-            {[...n.children.values()].sort((a, b) => a.name.localeCompare(b.name)).map((c) => renderNode(c, depth + 1))}
-            {n.assets.length > 0 && (
-              <div class="asset-grid" style={{ paddingLeft: `${8 + depth * 12}px` }}>
-                {n.assets.map(renderCard)}
-              </div>
-            )}
-          </div>
-        )}
+      );
+    }
+    const n = r.n, isOpen = !collapsed.has(r.key);
+    return (
+      <div key={r.key} class="tree-row vrow" style={{ top: `${r.y}px`, height: `${r.h}px`, paddingLeft: `${6 + r.depth * 12}px` }}>
+        <button class="tree-toggle" onClick={() => toggle(r.key)} aria-expanded={isOpen}>
+          {isOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+          {isOpen ? <FolderOpen size={13} /> : <Folder size={13} />}
+          <span class="tree-name">{n.name}</span>
+          <span class="dim">{countAssets(n)}</span>
+        </button>
+        <span class="tree-actions">
+          <button class="icon-btn" title="Import into this folder" aria-label="Import into folder" onClick={() => importInto(n.path)}><Upload size={12} /></button>
+          {hasCustom(n) && <button class="icon-btn" title="Delete folder" aria-label="Delete folder" onClick={() => void removeFolder(n)}><Trash2 size={12} /></button>}
+        </span>
       </div>
     );
   };
@@ -166,14 +203,14 @@ export function AssetPanel() {
           ))}
         </div>
       ) : (
-      <div class="tree scroll">
-        {quick.length > 0 && <div class="asset-grid strip" aria-label="Favourites and recent">{quick.map(renderCard)}</div>}
+      <div class="tree scroll" ref={scrollRef} onScroll={(e) => { const t = (e.currentTarget as HTMLElement).scrollTop; setView((v) => (v.top === t ? v : { ...v, top: t })); }}>
+        {quick.length > 0 && <div class="asset-grid strip" aria-label="Favourites">{quick.map(renderCard)}</div>}
         {tree.children.size === 0 && <div class="empty">{tab === 'portals' || tab === 'stairs' ? 'Import art to use instead of the drawn version' : '—'}</div>}
-        {[...tree.children.values()].sort((a, b) => a.name.localeCompare(b.name)).map((n) => renderNode(n, 0))}
+        <div class="vlist" style={{ height: `${layout.total}px` }}>{visible.map(renderRow)}</div>
       </div>
       )}
       <div class="active-asset">
-        {active ? <img src={active.thumbUrl} alt="" /> : <div class="ph" />}
+        {active ? <img src={ed.assets.thumb(active)} alt="" /> : <div class="ph" />}
         <div class="grow aa-name">{active?.name ?? '—'}</div>
         <button class="btn-mini" disabled={!active || !ed.selection.length} onClick={() => { if (active) { ed.applyAssetToSelection(active); assetPrefs.touch(active.id); } }} title="Apply to selection">Apply</button>
       </div>

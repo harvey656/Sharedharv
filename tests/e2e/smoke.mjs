@@ -16,6 +16,13 @@ mkdirSync(OUT, { recursive: true });
 // Spawn vite directly (not via npx) so server.kill() really stops it.
 const server = spawn(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), 'preview', '--port', PORT, '--strictPort'], { cwd: root, stdio: 'ignore' });
 let failures = 0, checks = 0;
+// The asset list is virtualised, so find an asset through the search box like a user would.
+async function clickAsset(page, id) {
+  const name = await page.evaluate((i) => editor.assets.get(i).name, id);
+  await page.fill('input[aria-label="Search assets"]', name);
+  await page.click(`[data-asset=${id}]`);
+  await page.fill('input[aria-label="Search assets"]', '');
+}
 const ok = (cond, msg) => { checks++; if (!cond) { failures++; console.log('  ✗ FAIL:', msg); } else console.log('  ✓', msg); };
 
 async function waitForServer() {
@@ -69,7 +76,7 @@ try {
   ok(await ev(() => editor.doc.layers.length === 4 && editor.doc.layers[3].elements.length === 1), 'new map has 4 layers and a base floor');
 
   console.log('Drawing tools');
-  await page.click('[data-asset=tile_wood]');
+  await clickAsset(page, 'tile_wood');
   ok(await ev(() => editor.tool === 'box'), 'choosing a floor switches to the room box tool');
   await drag(await sq(3, 3), await sq(9, 7));
   ok(await ev(() => { const e = editor.primary; return e?.type === 'box' && e.w === 420 && e.h === 280 && e.assetId === 'tile_wood'; }), 'room box drawn 6x4 squares, snapped to grid');
@@ -79,7 +86,7 @@ try {
   await page.mouse.dblclick((await sq(11, 6)).x, (await sq(11, 6)).y);
   ok(await ev(() => editor.primary?.type === 'polygon' && editor.primary.points.length === 5), `polygon room finished with 5 corners (got ${await ev(() => editor.primary?.points?.length)})`);
 
-  await page.click('[data-asset=tile_grass]');
+  await clickAsset(page, 'tile_grass');
   await tool('terrain');
   const before = await count();
   await drag(await sq(3, 10), await sq(10, 12), 25);
@@ -87,7 +94,7 @@ try {
   ok(await ev(() => editor.doc.layers.flatMap((l) => l.elements).find((e) => e.type === 'terrain').points.length > 5), 'terrain stroke recorded many points');
 
   await page.click('[role=tab]:has-text("Walls")');
-  await page.click('[data-asset=wall_stone]');
+  await clickAsset(page, 'wall_stone');
   ok(await ev(() => editor.tool === 'wall'), 'choosing a wall switches to the wall tool');
   await drag(await sq(12, 11), await sq(18, 11));
   ok(await ev(() => editor.primary?.type === 'wall' && editor.primary.x2 - editor.primary.x1 === 420), 'wall segment drawn');
@@ -97,12 +104,12 @@ try {
   ok(await ev(() => editor.primary?.type === 'wallbox'), 'wall box drawn');
 
   await page.click('[role=tab]:has-text("Objects")');
-  await page.click('[data-asset=obj_table]');
+  await clickAsset(page, 'obj_table');
   ok(await ev(() => editor.tool === 'stamp'), 'choosing an object switches to stamp tool');
   await click(await sq(6, 5));
   ok(await ev(() => editor.primary?.type === 'stamp' && editor.primary.x === 420 && editor.primary.y === 350), 'object stamped at snapped position');
   await page.click('[role=tab]:has-text("Lights")');
-  await page.click('[data-asset=light_torch]');
+  await clickAsset(page, 'light_torch');
   await click(await sq(6, 4));
   ok(await ev(() => editor.primary?.type === 'light'), 'light placed');
   await page.waitForTimeout(150);
@@ -353,7 +360,9 @@ try {
   const [dl2] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+Shift+s')]);
   const save2 = path.join(OUT, 'with-assets.dps');
   await dl2.saveAs(save2);
-  ok(JSON.parse(readFileSync(save2, 'utf8')).assets.length === 2, 'project embeds both imported assets');
+  const embedded = JSON.parse(readFileSync(save2, 'utf8')).assets;
+  const usedProp = await ev(() => editor.primary?.assetId);
+  ok(embedded.length >= 1 && embedded.length <= 2 && embedded.some((a) => a.id === usedProp), `project embeds the imported art it uses (${embedded.length} of 2)`);
   await page.click('text=File'); await page.click('text=Load Sample Tavern');
   ok(await ev(() => editor.dirty === false), 'sample loads without a prompt when saved');
   // (loading the sample removes nothing from the library until a project replaces it)

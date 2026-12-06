@@ -57,6 +57,13 @@ await page.locator('.btn.primary').click();
 await page.waitForFunction(() => editor.assets.custom().filter((a) => a.category === 'fx').length === 2);
 ok(true, 'auto-detect still turns a Fire folder into FX when asked');
 
+// The library persists across reloads (and projects) without being part of any map file.
+await page.waitForTimeout(2500); // autosave of the library is debounced
+const before = await page.evaluate(() => editor.assets.custom().length);
+await page.reload(); await page.waitForSelector('.dock-tabs');
+await page.waitForFunction((n) => editor.assets.custom().length === n, before, { timeout: 10000 });
+ok(before >= 5, `imported library survives a reload (${before} assets)`);
+
 // Recent tab: newest few per type.
 await page.locator('.tab', { hasText: 'Recent' }).click();
 const heads = await page.$$eval('.recent-head', (e) => e.map((x) => x.textContent));

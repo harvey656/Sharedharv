@@ -6,7 +6,7 @@ import type { Asset, SerializedAsset } from './asset';
 import { CUSTOM_FX } from '../core/fx';
 import { writeZip } from '../core/zip';
 import { buildDefaultAssets } from './builtin';
-import { loadImage, mimeFor, readAsDataURL, traceAlphaContour, type ImportEntry, detectCategory, prettify } from './importing';
+import { loadImage, mimeFor, readAsDataURL, traceAlphaContour, type ImportEntry, detectCategory, makeThumb, prettify, traceContourFromBlob } from './importing';
 
 const META_KEYS = ['name', 'w', 'h', 'defaultHeight', 'blocksLight', 'shadowShape', 'contour', 'isDoor', 'tileSize', 'color', 'radius', 'lightSize', 'fx'] as const;
 function applyMeta(asset: Asset, meta: Record<string, unknown>): void {
@@ -54,6 +54,7 @@ export interface ImportOptions {
   tileSquares: number;     // tiles/walls: squares covered by one texture repeat
   gridSize: number;
   name?: string;           // single-file rename
+  onProgress?: (done: number, total: number) => void;
 }
 
 /** Registry of built-in and imported assets. Also the AssetLookup the core engine reads. */
@@ -75,6 +76,8 @@ export class AssetLibrary implements AssetLookup {
   private changed() { this.version++; this.listeners.forEach((l) => l()); }
 
   get(id: string): Asset | undefined { return this.byId.get(id); }
+  /** Library preview, generated the first time an asset is shown (thousands of imports are never all displayed). */
+  thumb(a: Asset): string { return a.thumbUrl || (a.thumbUrl = makeThumb(a.image)); }
   meta(id: string): AssetMeta | undefined { return this.byId.get(id); }
   all(): Asset[] { return [...this.byId.values()]; }
   list(category: AssetCategory): Asset[] { return this.all().filter((a) => a.category === category); }
@@ -155,7 +158,8 @@ export class AssetLibrary implements AssetLookup {
     const added: Asset[] = [];
     const failed: string[] = [];
     const grid = opts.gridSize;
-    for (const { file, path, hint } of entries) {
+    const slots: Asset[][] = entries.map(() => []);
+    const one = async ({ file, path, hint }: ImportEntry, slot: Asset[]): Promise<void> => {
       try {
         const detected = hint ? { category: opts.force ? opts.category : hint.category, segments: hint.folder } : detectCategory(path.length ? path : [], opts.category, !opts.force && opts.autoDetect && path.length > 0);
         const category = detected.category;
@@ -171,7 +175,7 @@ export class AssetLibrary implements AssetLookup {
           const nw = img.naturalWidth || 140, nh = img.naturalHeight || 140;
           const asset: Asset = {
             id: uid('custom'), name: (parts.length === 1 && opts.name?.trim()) || part.name || prettify(base) || 'Asset', category, folder, builtin: false,
-            image: img, src, thumbUrl: src,
+            image: img, src, thumbUrl: '', // made on first display
           };
           const ppg = hint?.ppg;
           if (category === 'tiles' || category === 'walls') {
@@ -182,7 +186,7 @@ export class AssetLibrary implements AssetLookup {
             asset.w = Math.max(8, Math.round(nw * k)); asset.h = Math.max(8, Math.round(nh * k));
             asset.defaultHeight = 5;
             asset.blocksLight = opts.blocksLight;
-            asset.contour = traceAlphaContour(img);
+            asset.contour = (parts.length === 1 && !hint?.atlas ? await traceContourFromBlob(file, nw, nh) : null) ?? traceAlphaContour(img);
             asset.shadowShape = asset.contour ? 'custom' : 'rect';
           } else if (category === 'fx') {
             asset.fx = { ...CUSTOM_FX };
@@ -197,12 +201,25 @@ export class AssetLibrary implements AssetLookup {
           }
           if (hint?.meta) applyMeta(asset, hint.meta);
           this.byId.set(asset.id, asset);
-          added.push(asset);
+          slot.push(asset);
         }
       } catch (err) {
         failed.push(`${file.name}${err instanceof Error ? ` (${err.message})` : ''}`);
       }
-    }
+    };
+    // Decode several files at once; results keep their original order.
+    let next = 0, done = 0;
+    const worker = async () => {
+      for (;;) {
+        const i = next++;
+        if (i >= entries.length) return;
+        await one(entries[i], slots[i]);
+        opts.onProgress?.(++done, entries.length);
+        if (done % 16 === 0) await new Promise((r) => setTimeout(r, 0)); // let the UI breathe
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(6, entries.length) }, worker));
+    added.push(...slots.flat());
     if (added.length) this.changed();
     return { added, failed };
   }
@@ -265,27 +282,38 @@ export class AssetLibrary implements AssetLookup {
   }
 
   // ---- persistence (assets travel inside the project file)
-  serializeCustom(): SerializedAsset[] {
-    return this.custom().filter((a) => a.src).map((a) => ({
+  serializeCustom(only?: (a: Asset) => boolean): SerializedAsset[] {
+    return this.custom().filter((a) => a.src && (!only || only(a))).map((a) => ({
       id: a.id, name: a.name, category: a.category, folder: a.folder, src: a.src!,
       w: a.w, h: a.h, defaultHeight: a.defaultHeight, blocksLight: a.blocksLight, shadowShape: a.shadowShape,
       contour: a.contour, isDoor: a.isDoor, tileSize: a.tileSize, color: a.color, radius: a.radius, lightSize: a.lightSize, fx: a.fx,
     }));
   }
 
-  /** Replaces all imported assets with those from a project. Corrupt entries are skipped. */
-  async loadSerialized(list: SerializedAsset[] | undefined, folders?: { category: AssetCategory; path: string }[]): Promise<string[]> {
-    for (const a of this.custom()) { this.byId.delete(a.id); this.patterns.delete(a.id); }
-    this.emptyFolders = (folders ?? []).filter((f) => f && typeof f.path === 'string');
+  /**
+   * Adds assets from a project file or the stored library. Ones already present are kept (the library is shared by
+   * every project). `lazy` starts decoding in the background instead of waiting, for loading thousands at launch.
+   */
+  async merge(list: SerializedAsset[] | undefined, folders?: { category: AssetCategory; path: string }[], lazy = false): Promise<string[]> {
+    for (const f of folders ?? []) if (f && typeof f.path === 'string' && !this.emptyFolders.some((e) => e.category === f.category && e.path === f.path)) this.emptyFolders.push(f);
     const failed: string[] = [];
     for (const s of list ?? []) {
+      if (this.byId.has(s.id)) continue;
       try {
         if (typeof s.src !== 'string' || !s.src.startsWith('data:image/')) throw new Error('bad source');
-        const img = await loadImage(s.src);
-        this.byId.set(s.id, { ...s, builtin: false, image: img, thumbUrl: s.src });
+        let img: HTMLImageElement;
+        if (lazy) { img = new Image(); img.onload = () => this.imageReady(); img.src = s.src; } else img = await loadImage(s.src);
+        this.byId.set(s.id, { ...s, builtin: false, image: img, thumbUrl: '' });
       } catch { failed.push(s.name || s.id); }
     }
     this.changed();
     return failed;
+  }
+
+  private readyTimer = 0;
+  /** A background-loaded image finished: repaint anything that was waiting for it. */
+  private imageReady() {
+    clearTimeout(this.readyTimer);
+    this.readyTimer = window.setTimeout(() => { this.patterns.clear(); this.changed(); }, 120);
   }
 }

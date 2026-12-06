@@ -18,10 +18,17 @@ export interface ProjectFile {
 }
 
 import { stripActive } from '../core/levels';
-export function serializeProject(ed: Editor): string {
+/**
+ * Project files carry only the imported art the map actually uses; the rest of the library lives in the app.
+ * `withAssets: false` (autosave) leaves art out entirely.
+ */
+export function serializeProject(ed: Editor, withAssets = true): string {
+  const doc = stripActive(ed.doc);
+  let used: ((a: { id: string }) => boolean) | undefined;
+  if (withAssets) { const text = JSON.stringify(doc); used = (a) => text.includes(a.id); }
   const file: ProjectFile = {
     format: FORMAT_ID, version: FORMAT_VERSION, savedAt: new Date().toISOString(),
-    doc: stripActive(ed.doc), assets: ed.assets.serializeCustom(), emptyFolders: ed.assets.emptyFolders,
+    doc, assets: used ? ed.assets.serializeCustom(used) : [], emptyFolders: ed.assets.emptyFolders,
   };
   return JSON.stringify(file);
 }
@@ -47,7 +54,7 @@ export async function openProjectText(ed: Editor, text: string, name: string, to
   const parsed = parseProject(text);
   const warnings: string[] = [];
   if (!parsed.legacy) {
-    const failed = await ed.assets.loadSerialized(parsed.assets, parsed.emptyFolders);
+    const failed = await ed.assets.merge(parsed.assets, parsed.emptyFolders);
     if (failed.length) warnings.push(`${failed.length} imported asset(s) could not be loaded: ${failed.slice(0, 3).join(', ')}`);
   }
   ed.selection = [];

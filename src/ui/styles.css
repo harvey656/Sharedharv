@@ -262,3 +262,8 @@ kbd { background: #1c1c1e; border: 1px solid #484848; border-bottom-width: 2px; 
 .tab { padding-left: 2px; padding-right: 2px; }
 .tabs { overflow: hidden; }
 .tab { flex: 1 1 auto; min-width: 0; font-size: 10.5px; padding: 6px 3px; }
+.vlist { position: relative; }
+.vrow { position: absolute; left: 0; right: 0; }
+.vrow.tree-row { align-items: center; }
+.vrow.asset-grid { padding: 0 8px 0 0; align-content: start; }
+.asset-card { height: var(--ch, auto); overflow: hidden; }

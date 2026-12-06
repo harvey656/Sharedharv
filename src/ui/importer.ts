@@ -29,6 +29,12 @@ export async function expandZips(entries: ImportEntry[], problems: string[]): Pr
   return out;
 }
 
+let lastToast = 0;
+const progress = (ed: Editor, total: number) => (done: number) => {
+  const now = performance.now();
+  if (total > 20 && (now - lastToast > 400 || done === total)) { lastToast = now; ed.toast(`Importing ${done} / ${total}…`); }
+};
+
 /** Shared by the import dialog, the asset panel and drag-and-drop: images, folders, archives and known pack layouts. */
 export async function importEntries(ed: Editor, input: ImportEntry[], s: ImportSettings, collect?: string[]): Promise<number> {
   if (!collect) ed.toast('Reading files…');
@@ -58,7 +64,7 @@ export async function importEntries(ed: Editor, input: ImportEntry[], s: ImportS
   const slice = s.sliceCols * s.sliceRows > 1 ? { cols: s.sliceCols, rows: s.sliceRows } : undefined;
   const { added, failed } = await ed.assets.importEntries(work, {
     category, force, folder: s.folder, autoDetect: !force, blocksLight: s.blocksLight,
-    tileSquares: s.tileSquares, gridSize: ed.doc.gridSize, name: work.length === 1 ? s.name : undefined, slice,
+    tileSquares: s.tileSquares, gridSize: ed.doc.gridSize, onProgress: progress(ed, work.length), name: work.length === 1 ? s.name : undefined, slice,
   });
   if (added.length) {
     ed.dirty = true;

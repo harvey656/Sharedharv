@@ -29,6 +29,18 @@ export function detectCategory(segments: string[], fallback: AssetCategory, auto
   return { category: found ?? fallback, segments: cleaned.length ? cleaned : segments };
 }
 
+/** Small preview for the library grid, so thousands of assets never decode their full-size art just to be listed. */
+export function makeThumb(img: CanvasImageSource & { naturalWidth?: number; naturalHeight?: number }, size = 112): string {
+  const w = img.naturalWidth || (img as HTMLCanvasElement).width || size, h = img.naturalHeight || (img as HTMLCanvasElement).height || size;
+  const k = Math.min(1, size / Math.max(w, h));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+  const g = c.getContext('2d')!;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/webp', 0.85);
+}
+
 export const prettify = (s: string) => s.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 export interface ImportEntry { file: File; path: string[]; hint?: ImportHint; /** Batch label (a zip's name); otherwise the top folder is used. */ group?: string }
@@ -59,14 +71,29 @@ export function loadImage(src: string): Promise<HTMLImageElement> {
  * opaque pixel on each ray. Returns points normalised to -0.5..0.5 of the image size.
  */
 export function traceAlphaContour(img: HTMLImageElement, rays = 20): Pt[] | null {
+  const max = 128;
+  const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  return traceFrom(img, Math.max(2, Math.round(img.naturalWidth * k)), Math.max(2, Math.round(img.naturalHeight * k)), rays);
+}
+
+/** Same silhouette, but the image is decoded and shrunk off the main thread first (much faster for big batches). */
+export async function traceContourFromBlob(file: Blob, nw: number, nh: number, rays = 20): Promise<Pt[] | null> {
   try {
-    const max = 128;
-    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-    const w = Math.max(2, Math.round(img.naturalWidth * k)), h = Math.max(2, Math.round(img.naturalHeight * k));
+    const k = Math.min(1, 128 / Math.max(nw, nh));
+    const w = Math.max(2, Math.round(nw * k)), h = Math.max(2, Math.round(nh * k));
+    const bmp = await createImageBitmap(file, { resizeWidth: w, resizeHeight: h, resizeQuality: 'low' });
+    const out = traceFrom(bmp, w, h, rays);
+    bmp.close();
+    return out;
+  } catch { return null; }
+}
+
+function traceFrom(src: CanvasImageSource, w: number, h: number, rays: number): Pt[] | null {
+  try {
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
     const ctx = c.getContext('2d', { willReadFrequently: true })!;
-    ctx.drawImage(img, 0, 0, w, h);
+    ctx.drawImage(src, 0, 0, w, h);
     const data = ctx.getImageData(0, 0, w, h).data;
     const cx = w / 2, cy = h / 2, maxR = Math.hypot(cx, cy);
     const out: Pt[] = [];
