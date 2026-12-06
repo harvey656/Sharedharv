@@ -106,7 +106,10 @@ export function createSelectTool(): Tool {
         }
         return;
       }
-      const handle = hitHandle(handlesFor(ed), p.raw.x, p.raw.y, ed.view.zoom);
+      const under = pickElement(ed.doc, p.raw.x, p.raw.y, 5 / ed.view.zoom);
+      // A room's edge handles sit on its walls: a click there picks the wall when one is under the cursor.
+      const wallBeneath = !!under && under.el.id !== ed.primary?.id && (under.el.type === 'wall' || under.el.type === 'wallbox' || under.el.type === 'wallpath');
+      const handle = wallBeneath ? null : hitHandle(handlesFor(ed), p.raw.x, p.raw.y, ed.view.zoom);
       if (handle && ed.primary) {
         const original = structuredClone(ed.primary);
         mode = { kind: 'handle', handle, original, startRect: rectOf(original), changed: false };

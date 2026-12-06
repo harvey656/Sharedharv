@@ -240,17 +240,30 @@ export function hitTest(el: MapElement, wx: number, wy: number, tol = 0): boolea
   }
 }
 
+/** Walls, doors, props and labels beat floors, and floors beat the big area of an effect, whatever layer they are on. */
+function pickTier(el: MapElement, wx: number, wy: number, tol: number): number {
+  switch (el.type) {
+    case 'box': case 'polygon': case 'terrain': return 1;
+    case 'emitter': return Math.hypot(wx - el.x, wy - el.y) <= 22 + tol ? 0 : 2;
+    default: return 0;
+  }
+}
+
 /** Top-most visible, unlocked element under the point. Layers are listed top-first. */
 export function pickElement(doc: MapDoc, wx: number, wy: number, tol = 0): { el: MapElement; layer: Layer } | null {
+  const best: ({ el: MapElement; layer: Layer } | null)[] = [null, null, null];
   for (const layer of doc.layers) {
     if (!layer.visible || layer.locked) continue;
     const sorted = sortedByHeight(layer.elements);
     for (let i = sorted.length - 1; i >= 0; i--) {
       const el = sorted[i];
-      if (!el.hidden && hitTest(el, wx, wy, tol)) return { el, layer };
+      if (el.hidden || !hitTest(el, wx, wy, tol)) continue;
+      const t = pickTier(el, wx, wy, tol);
+      if (!best[t]) best[t] = { el, layer };
+      if (t === 0) return { el, layer };
     }
   }
-  return null;
+  return best[1] ?? best[2];
 }
 
 // ---------------------------------------------------------------- occluders & lights
