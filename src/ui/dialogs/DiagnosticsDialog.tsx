@@ -80,7 +80,7 @@ export function DiagnosticsDialog() {
             {Object.entries(diag.phases).map(([k, v]) => stat(k, `${f1(v)} ms`, v > 20))}
           </div>
           {diag.worst.length > 0 && (
-            <div><div class="dim">Slowest elements in the last frame</div>
+            <div><div class="dim">Slowest elements in the last frame (GPU work can show up on the next element drawn)</div>
               {diag.worst.map((w) => <div class="diag-row"><span>{w.label}</span><b>{f1(w.ms)} ms</b></div>)}</div>
           )}
           {diag.summary().length > 0 && (

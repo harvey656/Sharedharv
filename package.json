@@ -1,7 +1,7 @@
 {
   "name": "dungeon-studio-pro",
   "productName": "Dungeon Studio Pro",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "private": true,
   "description": "Dungeon Studio Pro \u2014 a battlemap designer with layered terrain painting, dynamic 2D lighting and VTT export",
   "type": "module",

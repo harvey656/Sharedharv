@@ -178,7 +178,7 @@ export class AssetLibrary implements AssetLookup {
       const fitted = this.fit(id, img);
       this.keep(id, fitted);
       this.bump(id);
-      if (diag.on) diag.add('asset', `loaded ${this.byId.get(id)?.name ?? id} ${img.naturalWidth}×${img.naturalHeight}${fitted === img ? '' : ` → ${fitted.width}×${fitted.height}`} · cache ${this.imgs.size} images, ${(this.imgPixels / 1e6).toFixed(1)} Mpx`, performance.now() - t0);
+      if (diag.on) diag.add('asset', `loaded ${this.byId.get(id)?.name ?? id} ${img.naturalWidth}×${img.naturalHeight}${fitted.width === img.naturalWidth ? '' : ` → ${fitted.width}×${fitted.height}`} · cache ${this.imgs.size} images, ${(this.imgPixels / 1e6).toFixed(1)} Mpx`, performance.now() - t0);
       this.imageReady();
     } catch { this.failed.add(id); }
   }
@@ -190,9 +190,10 @@ export class AssetLibrary implements AssetLookup {
     const tiled = a.category === 'tiles' || a.category === 'walls';
     const limit = tiled ? Math.min(1024, Math.max(256, (a.tileSize ?? 140) * 3)) : Math.min(2048, Math.max(256, Math.max(a.w ?? 0, a.h ?? 0) * 4));
     const k = limit / Math.max(nw, nh);
-    if (k >= 0.75) return img;
+    // Always hand out a canvas: browsers re-decode <img> sources on every transformed pattern fill, canvases stay resident as textures.
+    const kk = k >= 0.75 ? 1 : k;
     const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(nw * k)); c.height = Math.max(1, Math.round(nh * k));
+    c.width = Math.max(1, Math.round(nw * kk)); c.height = Math.max(1, Math.round(nh * kk));
     const g = c.getContext('2d')!;
     g.imageSmoothingQuality = 'high';
     g.drawImage(img, 0, 0, c.width, c.height);
