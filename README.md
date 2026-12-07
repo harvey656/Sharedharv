@@ -48,6 +48,8 @@ Needs Node 18 or newer. After `npm run build`, `dist/index.html` is a single sel
 
 ## Android and mobile
 
+**Updating in place:** run `scripts/android-signing.sh` once (needs `keytool` and `gh auth login`). It creates a signing key and saves the four `ANDROID_*` secrets, so every release APK shares one signature. Without them each CI build gets a different throwaway key and Android reports a conflicting package. Back up the keystore it creates.
+
 The same code runs on phones and tablets. Screens under 600 px wide get a touch layout (bottom tool bar, options strip, bottom-sheet panels); tablets keep the docked panels with larger touch targets. Add `?ui=phone` or `?ui=desktop` to force one.
 
 - **Web app (PWA):** the `Publish web app` workflow deploys `dist` to GitHub Pages; open it in Chrome and choose *Install app*.
