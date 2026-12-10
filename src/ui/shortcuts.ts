@@ -4,7 +4,7 @@ import { loadSample, newProject, openProject, saveProject } from './actions';
 import { uiStore } from './ui-store';
 
 export const TOOL_KEYS: Record<string, ToolId> = {
-  v: 'select', b: 'box', p: 'polygon', t: 'terrain', w: 'wall', r: 'wallbox', d: 'portal', c: 'ellipse', m: 'ruler', o: 'stamp', s: 'stairs', x: 'fx', l: 'light', a: 'label', e: 'eraser', h: 'pan',
+  v: 'select', b: 'box', p: 'polygon', t: 'terrain', w: 'wall', r: 'wallbox', d: 'portal', c: 'ellipse', m: 'ruler', o: 'stamp', s: 'stairs', x: 'fx', l: 'light', a: 'label', e: 'eraser', h: 'pan', k: 'mask',
 };
 
 export const SHORTCUT_TABLE: { group: string; rows: [string, string][] }[] = [

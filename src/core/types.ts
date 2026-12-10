@@ -193,6 +193,10 @@ export interface Layer {
   locked: boolean;
   opacity: number;
   blendMode: BlendMode;
+  /** Clipping: only shows where the layer or group below it has content. */
+  clip?: boolean;
+  /** Saved layer mask (PNG data URL): opaque shows, transparent hides. */
+  mask?: string;
   elements: MapElement[];
 }
 
@@ -250,7 +254,7 @@ export interface MapDoc {
   /** The World look (time of day, weather, grading) is switched off. */
   worldOff?: boolean;
   /** Look settings of layer groups, keyed by group path ("Architecture/Ground floor"). */
-  groups?: Record<string, { opacity?: number; blend?: BlendMode }>;
+  groups?: Record<string, { opacity?: number; blend?: BlendMode; mask?: string }>;
   /** Multiplies every effect's particle count (1 = as authored). */
   fxScale?: number;
   layers: Layer[];      // layers of the ACTIVE level; index 0 = top of stack, drawn last
@@ -258,7 +262,7 @@ export interface MapDoc {
   activeLevel?: number;
 }
 
-export type ToolId = 'select' | 'box' | 'polygon' | 'terrain' | 'wall' | 'wallbox' | 'portal' | 'stairs' | 'fx' | 'ellipse' | 'stamp' | 'light' | 'label' | 'ruler' | 'eraser' | 'pan';
+export type ToolId = 'select' | 'box' | 'polygon' | 'terrain' | 'wall' | 'wallbox' | 'portal' | 'stairs' | 'fx' | 'ellipse' | 'stamp' | 'light' | 'label' | 'ruler' | 'eraser' | 'pan' | 'mask';
 
 export interface ToolOptions {
   brushTip: BrushTip;
@@ -285,6 +289,7 @@ export interface ToolOptions {
   portalAsset: string;   // '' = drawn door/window
   fxScale: number;
   fxDensity: number;
+  maskMode: 'hide' | 'reveal';
   fxMode: 'point' | 'area' | 'line';
   fxShape: 'circle' | 'rect';
 }
@@ -292,4 +297,6 @@ export interface ToolOptions {
 export interface ViewState {
   camX: number; camY: number; zoom: number;
   showGrid: boolean; showLighting: boolean; snap: boolean; showBelow: boolean;
+  /** View-only isolation: draw just this layer or group (never saved or exported). */
+  solo?: { layer: string } | { group: string };
 }

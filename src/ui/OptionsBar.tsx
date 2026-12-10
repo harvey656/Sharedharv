@@ -21,6 +21,7 @@ const HINTS: Record<string, string> = {
   light: 'Click to place a light · select it to drag its radius handle',
   eraser: 'Click or drag over elements to delete them',
   pan: 'Drag to pan the view',
+  mask: 'Drag to paint the mask (Alt flips hide/reveal)',
 };
 
 export function OptionsBar() {
@@ -38,6 +39,14 @@ export function OptionsBar() {
       </div>
       <div class="opt-sep" />
 
+      {t === 'mask' && (
+        <div class="opt-group">
+          <button class={`btn-mini ${o.maskMode === 'hide' ? 'on' : ''}`} aria-pressed={o.maskMode === 'hide'} onClick={() => set('maskMode', 'hide')}>Hide</button>
+          <button class={`btn-mini ${o.maskMode === 'reveal' ? 'on' : ''}`} aria-pressed={o.maskMode === 'reveal'} onClick={() => set('maskMode', 'reveal')}>Reveal</button>
+          <Slider label="Size" value={o.brushSize} min={20} max={500} step={5} format={(v) => `${v}px`} onCommit={(v) => set('brushSize', v)} onLive={(v) => set('brushSize', v)} width={190} />
+          <Slider label="Softness" value={Math.round(o.brushSoftness * 100)} min={0} max={100} format={(v) => `${v}%`} onCommit={(v) => set('brushSoftness', v / 100)} onLive={(v) => set('brushSoftness', v / 100)} width={170} />
+        </div>
+      )}
       {t === 'terrain' && (
         <div class="opt-group">
           <Select label="Tip" value={o.brushTip} options={TIPS} onChange={(v) => set('brushTip', v)} width={130} />

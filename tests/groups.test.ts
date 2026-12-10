@@ -56,3 +56,19 @@ describe('nested groups', () => {
     expect(back.layers.some((l) => l.group === 'A/B')).toBe(true);
   });
 });
+
+describe('clip and masks in documents', () => {
+  const png = 'data:image/png;base64,AAAA';
+  it('keeps clip and valid masks, drops junk', () => {
+    const d = normalizeDoc({ layers: [{ name: 'a', clip: true, mask: png, elements: [] }, { name: 'b', clip: 'yes', mask: 'http://evil/x.png', elements: [] }], groups: {} });
+    const t = d.layers.filter((l) => !l.global);
+    expect(t[0].clip).toBe(true);
+    expect(t[0].mask).toBe(png);
+    expect(t[1].clip).toBeUndefined();
+    expect(t[1].mask).toBeUndefined();
+  });
+  it('keeps group masks and drops masks of missing groups', () => {
+    const d = normalizeDoc({ layers: [{ name: 'a', group: 'G', elements: [] }], groups: { G: { mask: png }, Z: { mask: png } } });
+    expect(d.groups).toEqual({ G: { mask: png } });
+  });
+});

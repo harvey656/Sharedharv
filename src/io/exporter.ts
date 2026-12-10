@@ -4,6 +4,7 @@ import type { AssetLibrary } from '../assets/library';
 import { levelCount, levelDoc, levelName } from '../core/levels';
 import type { ScenePass } from '../render/scene';
 import { writeZip } from '../core/zip';
+import { preloadMasks } from '../render/masks';
 import { allGroups } from '../core/groups';
 import { exportProblem, exportSize, renderToCanvas, safeName } from './export';
 import { FORMAT_INFO, encodeImage, type ImageFormat } from './image';
@@ -127,6 +128,7 @@ export async function buildExport(doc: MapDoc, assets: AssetLibrary, s: ExportSe
   const out: OutFile[] = [];
   say('Loading art…');
   await assets.preloadFor(JSON.stringify(doc)); // imported art loads on demand; exporting draws synchronously
+  await preloadMasks(doc);
   const multi = levelCount(doc) > 1;
   for (const i of levels) {
     const ld = levelDoc(doc, i);

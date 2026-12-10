@@ -97,6 +97,7 @@ export function LayersPanel() {
           <button class="icon-btn" title={allVisible ? 'Hide group' : 'Show group'} aria-label="Toggle group visibility" onClick={(e) => { e.stopPropagation(); ed.setGroupVisible(n.path, !allVisible); }}>
             {allVisible ? <Eye size={13} /> : <EyeOff size={13} class="muted" />}
           </button>
+          <button class={`icon-btn solo ${ed.view.solo && 'group' in ed.view.solo && ed.view.solo.group === n.path ? 'on' : ''}`} title="Solo (show only this group)" aria-label="Solo group" onClick={(e) => { e.stopPropagation(); ed.toggleSolo({ group: n.path }); }}>S</button>
           <button class="icon-btn" title={allLocked ? 'Unlock group' : 'Lock group'} aria-label="Toggle group lock" onClick={(e) => { e.stopPropagation(); ed.setGroupLocked(n.path, !allLocked); }}>
             {allLocked ? <Lock size={13} /> : <LockOpen size={13} class="muted" />}
           </button>
@@ -150,6 +151,9 @@ export function LayersPanel() {
             <span class={`layer-name ${layer.visible ? '' : 'muted'}`} onDblClick={() => { if (!pinned) setRenaming(layer.id); }} title={pinned ? undefined : 'Double-click to rename'}>{layer.name}</span>
           )}
           <span class="dim">{layer.elements.length}</span>
+          {layer.mask && <span class="dim" title="Has a mask">▣</span>}
+          {layer.clip && <span class="dim" title="Clipped to the layer below">↳</span>}
+          <button class={`icon-btn solo ${ed.view.solo && 'layer' in ed.view.solo && ed.view.solo.layer === layer.id ? 'on' : ''}`} title="Solo (show only this layer)" aria-label="Solo layer" onClick={(e) => { e.stopPropagation(); ed.toggleSolo({ layer: layer.id }); }}>S</button>
           <button class="icon-btn" title={layer.locked ? 'Unlock layer' : 'Lock layer'} aria-label="Toggle layer lock" onClick={(e) => { e.stopPropagation(); ed.patchLayer(layer.id, { locked: !layer.locked }); }}>
             {layer.locked ? <Lock size={13} /> : <LockOpen size={13} class="muted" />}
           </button>
@@ -180,6 +184,25 @@ export function LayersPanel() {
     );
   }
 
+  const mt = (ed.activeGroup || (active && !active.global)) ? ed.maskTarget() : null;
+  const maskBar = mt && (
+    <div class="layer-props mask-bar">
+      <span class="ctl-label">Mask</span>
+      {!mt.src ? (
+        <>
+          <button class="btn-mini" title="Add a mask that shows everything" onClick={() => ed.addMask(false)}>Add</button>
+          <button class="btn-mini" title="Add a mask that hides everything" onClick={() => ed.addMask(true)}>Add hidden</button>
+        </>
+      ) : (
+        <>
+          <button class={`btn-mini ${ed.tool === 'mask' ? 'on' : ''}`} onClick={() => ed.setTool('mask')}>Paint</button>
+          <button class="btn-mini" onClick={() => ed.invertMask()}>Invert</button>
+          <button class="btn-mini" onClick={() => ed.deleteMask()}>Delete</button>
+        </>
+      )}
+      {!ed.activeGroup && active && !active.global && <label class="ctl check" title="Only show where the layer below has content"><input type="checkbox" checked={!!active.clip} onChange={(e) => ed.setLayerClip(active.id, (e.target as HTMLInputElement).checked)} /><span>Clip to below</span></label>}
+    </div>
+  );
   const world = ed.doc.world;
   const globalRows = (
     <div class="global-layers" role="group" aria-label="Global layers">
@@ -219,6 +242,7 @@ export function LayersPanel() {
           <button class="icon-btn" title="Delete layer" aria-label="Delete layer" disabled={!ed.activeGroup && (!active || !!active.global)} onClick={() => (ed.activeGroup ? void removeGroup(ed.activeGroup) : active && ed.deleteLayer(active.id))}><Trash2 size={13} /></button>
         </span>
       </div>
+      {maskBar}
       {ed.activeGroup && (
         <div class="layer-props">
           <Select label="Blend" value={groupProps(ed.doc, ed.activeGroup).blend ?? 'source-over'} options={BLENDS} onChange={(v) => ed.patchGroup(ed.activeGroup, { blend: v })} width={96} />

@@ -1,3 +1,5 @@
+import { maskCanvas } from './masks';
+let tint: HTMLCanvasElement | null = null;
 import type { Editor } from '../core/editor';
 import type { MapElement } from '../core/types';
 import { stampCorners } from '../core/elements';
@@ -70,6 +72,19 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, ed: Editor, s: number
       ctx.fillStyle = el.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 / s;
       ctx.beginPath(); ctx.arc(el.x, el.y, 8 / s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.restore();
+    }
+  }
+
+  if (ed.tool === 'mask') {
+    const t = ed.maskTarget();
+    if (t?.src) {
+      const m = maskCanvas(ed.doc, t.key, t.src), mw = ed.doc.cols * ed.doc.gridSize, mh = ed.doc.rows * ed.doc.gridSize;
+      if (!tint || tint.width !== m.width || tint.height !== m.height) tint = Object.assign(document.createElement('canvas'), { width: m.width, height: m.height });
+      const x = tint.getContext('2d')!;
+      x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, tint.width, tint.height);
+      x.fillStyle = 'rgba(255,50,50,0.4)'; x.fillRect(0, 0, tint.width, tint.height);
+      x.globalCompositeOperation = 'destination-out'; x.drawImage(m, 0, 0);
+      ctx.drawImage(tint, 0, 0, mw, mh);
     }
   }
 

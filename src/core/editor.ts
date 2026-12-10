@@ -14,6 +14,7 @@ import type { Asset } from '../assets/asset';
 import { hasMaterial } from './material';
 import { CUSTOM_FX, applyRecipe, areaSize, fxParamsOf, scaledCount } from './fx';
 import { makeEmitter, makeWallBox, makeWallPath } from './elements';
+import { groupKey, invertMask, layerKey, maskCanvas, newMask } from '../render/masks';
 import { ensureGlobals, firstTreeIndex, routeLayer, treeLayers } from './layers';
 import { type Drag, type Drop, type GroupProps, buildTree, cleanName, inGroup, join, moveItem, parentOf, regroup, renameGroup, ungroup } from './groups';
 import { forgetTerrain } from '../render/terrain';
@@ -40,7 +41,7 @@ export class Editor {
   tool: ToolId = 'box';
   options: ToolOptions = {
     brushTip: 'soft', brushSize: 120, brushSoftness: 0.65, autoWall: false, wallThickness: 14,
-    defaultHeight: 5, castShadow: true, stampRotation: 0, wallMode: 'line', labelSize: 28, labelColor: '#f5f1e6', labelFont: 'serif', portalKind: 'door', portalStyle: 'wood', portalWidth: 1, portalOpen: false, portalFlip: false, stairsDir: 'up', stairsStyle: 'stone', stairsWidth: 2, stairsAsset: '', portalAsset: '', fxScale: 1, fxDensity: 1, fxMode: 'point', fxShape: 'circle',
+    defaultHeight: 5, castShadow: true, stampRotation: 0, wallMode: 'line', labelSize: 28, labelColor: '#f5f1e6', labelFont: 'serif', portalKind: 'door', portalStyle: 'wood', portalWidth: 1, portalOpen: false, portalFlip: false, stairsDir: 'up', stairsStyle: 'stone', stairsWidth: 2, stairsAsset: '', portalAsset: '', fxScale: 1, fxDensity: 1, fxMode: 'point', fxShape: 'circle', maskMode: 'hide',
   };
   view: ViewState = { camX: 0, camY: 0, zoom: 0.85, showGrid: true, showLighting: true, snap: true, showBelow: true };
   selectedAsset: Record<AssetCategory, string> = { tiles: 'tile_wood', walls: 'wall_stone', objects: 'obj_table', lights: 'light_torch', fx: 'fx_fire', portals: '', stairs: '' };
@@ -158,6 +159,47 @@ export class Editor {
   touch(): void { this.emit('doc'); }
 
   // ------------------------------------------------------------ selection
+  // ------------------------------------------------------------ masks, clipping, solo
+  /** What mask tools act on: the selected group, else the active layer. `src` is its saved mask (undefined = none). */
+  maskTarget(): { key: string; src: string | undefined; set: (s: string | undefined) => void; name: string } | null {
+    if (this.activeGroup) {
+      const path = this.activeGroup;
+      return { key: groupKey(path), src: this.doc.groups?.[path]?.mask, name: path.split('/').pop() ?? path, set: (s) => this.patchGroup(path, { mask: s }, false) };
+    }
+    const l = this.activeLayer;
+    if (!l || l.global) return null;
+    return { key: layerKey(l.id), src: l.mask, name: l.name, set: (s) => { if (s) l.mask = s; else delete l.mask; } };
+  }
+  addMask(hidden = false): void {
+    const t = this.maskTarget();
+    if (!t || t.src) return;
+    t.set(newMask(this.doc, t.key, hidden));
+    this.setTool('mask');
+    this.commit();
+  }
+  deleteMask(): void { const t = this.maskTarget(); if (t?.src) { t.set(undefined); this.commit(); } }
+  invertMask(): void {
+    const t = this.maskTarget();
+    if (!t?.src) return;
+    maskCanvas(this.doc, t.key, t.src);
+    const s = invertMask(t.key);
+    if (s) { t.set(s); this.commit(); }
+  }
+  setLayerClip(id: string, clip: boolean): void { const l = this.doc.layers.find((x) => x.id === id); if (l && !l.global) { if (clip) l.clip = true; else delete l.clip; this.commit(); } }
+  /** The solo target if it still exists. */
+  soloPass(): { layer: string } | { group: string } | undefined {
+    const s = this.view.solo;
+    if (!s) return undefined;
+    return ('layer' in s ? this.doc.layers.some((l) => l.id === s.layer) : this.doc.layers.some((l) => inGroup(l, s.group))) ? s : undefined;
+  }
+  /** View-only isolation of one layer or group (click again to leave). */
+  toggleSolo(target: { layer: string } | { group: string }): void {
+    const cur = this.view.solo;
+    const same = cur && (('layer' in target && 'layer' in cur && cur.layer === target.layer) || ('group' in target && 'group' in cur && cur.group === target.group));
+    this.view.solo = same ? undefined : target;
+    this.emit('view');
+  }
+
   /** The tree layer new work lands on by default. */
   private defaultLayerId(doc: MapDoc, from: Layer[] = doc.layers): string {
     const tree = treeLayers(from);
@@ -518,6 +560,7 @@ export class Editor {
     const cur = { ...g[path], ...patch };
     if (cur.opacity === 100 || cur.opacity === undefined) delete cur.opacity;
     if (cur.blend === 'source-over' || !cur.blend) delete cur.blend;
+    if (!cur.mask) delete cur.mask;
     if (Object.keys(cur).length) g[path] = cur; else delete g[path];
     if (!Object.keys(g).length) delete this.doc.groups;
     if (commit) this.commit(); else this.touch();

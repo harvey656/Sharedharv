@@ -1,7 +1,7 @@
 import type { BlendMode, Layer, MapDoc } from './types';
 
 /** Layer groups nest by path: a layer's `group` is "Architecture/Ground floor". Members of a group are always contiguous in the layer list. */
-export interface GroupProps { opacity?: number; blend?: BlendMode }
+export interface GroupProps { opacity?: number; blend?: BlendMode; mask?: string }
 
 export const SEP = '/';
 export const cleanName = (s: string): string => s.replace(/[\/\\]/g, '-').trim().slice(0, 60) || 'Group';

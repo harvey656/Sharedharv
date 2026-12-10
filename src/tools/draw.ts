@@ -1,3 +1,4 @@
+import { maskTool } from './mask';
 import type { Editor } from '../core/editor';
 import type { BoxEl, PolygonEl, ToolId, WallBoxEl, MapElement } from '../core/types';
 import { makeBox, makeLight, makePolygon, makeStamp, makeTerrain, makeWallBox } from '../core/elements';
@@ -250,5 +251,5 @@ function panTool(): Tool {
 
 export const drawTools = (): Record<Exclude<ToolId, 'select'>, Tool> => ({
   box: rectTool('box'), wallbox: rectTool('wallbox'), ellipse: rectTool('ellipse'), wall: wallTool(), portal: portalTool(), stairs: stairsTool(), fx: fxTool(), ruler: rulerTool(), label: labelTool(), polygon: polygonTool(),
-  terrain: terrainTool(), stamp: stampTool(), light: lightTool(), eraser: eraserTool(), pan: panTool(),
+  terrain: terrainTool(), stamp: stampTool(), light: lightTool(), eraser: eraserTool(), pan: panTool(), mask: maskTool(),
 });

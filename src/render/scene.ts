@@ -1,12 +1,13 @@
 import type { LightingQuality, Layer, MapDoc, MapElement } from '../core/types';
-import { buildTree, groupOpacity, groupProps, inGroup, within, type TreeNode } from '../core/groups';
+import { maskCanvas, groupKey, layerKey } from './masks';
+import { buildTree, groupOpacity, groupProps, inGroup, type TreeNode } from '../core/groups';
 import type { AssetLibrary } from '../assets/library';
 import { collectScene, elevation, sortedByHeight } from '../core/elements';
 import { hexToRgba } from '../core/geometry';
 import { flicker, phaseOf } from '../core/anim';
 import { setFxCycle } from './fx';
 import { setFxScale } from '../core/fx';
-import { drawAllFx, drawAllLabels, drawElement, drawGlow, drawTopFx, drawTopLabels, layerNeedsSurface, setLabelMode, setRooms, setWallCuts } from './elements';
+import { drawAllFx, drawAllLabels, drawElement, drawGlow, drawTopFx, drawTopLabels, setLabelMode, setRooms, setWallCuts } from './elements';
 import { collectCuts } from '../core/portals';
 import { collectRooms } from '../core/rooms';
 import { floorLevel } from '../core/material';
@@ -17,7 +18,9 @@ import { perf } from '../core/perf';
 import { blitSurface, getSurface, scaleOf } from './surface';
 
 /** What an export renders: the finished map or one isolated layer of it. */
-export type ScenePass = 'full' | 'base' | 'lightmap' | 'effects' | 'labels' | 'grid' | { group: string };
+export type ScenePass = 'full' | 'base' | 'lightmap' | 'effects' | 'labels' | 'grid' | { group: string } | { layer: string };
+/** Does this pass include the layer? (Only group and single-layer passes filter.) */
+const passAllows = (l: Layer, pass: ScenePass): boolean => typeof pass !== 'object' || ('group' in pass ? inGroup(l, pass.group) : l.id === pass.layer);
 
 export interface SceneOptions {
   /** Which pass to render (default 'full'). Non-full passes other than 'base' are transparent. */
@@ -111,7 +114,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: 
   const stacked: { below: [MapElement, number][]; above: [MapElement, number][] } = { below: [], above: [] };
   for (let l = doc.layers.length - 1; l >= 0 && drawsArt; l--) {
     const layer = doc.layers[l];
-    if (!layer.visible || (typeof pass === 'object' && !inGroup(layer, pass.group))) continue;
+    if (!layer.visible || !passAllows(layer, pass)) continue;
     const gop = groupOpacity(doc, layer);
     for (const el of layer.elements) {
       const lv = floorLevel(el, assets);
@@ -131,34 +134,58 @@ export function renderScene(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: 
   const tArt = diag.on ? performance.now() : 0;
   drawStacked(stacked.below);
 
-  const drawLayer = (layer: Layer, ctx: CanvasRenderingContext2D, depth: number) => {
-    const grouped = layerNeedsSurface(layer);
-    const surf = grouped ? getSurface(`layer${depth}`, ctx) : null;
-    const target = surf ? surf.ctx : ctx;
-    if (!grouped) { ctx.save(); }
+  const paintLayer = (layer: Layer, target: CanvasRenderingContext2D) => {
     for (const el of sortedByHeight(layer.elements)) if (floorLevel(el, assets) === 'layer') tEl(target, el);
     if (opts.preview && opts.preview.layerId === layer.id) drawElement(target, opts.preview.el, assets);
-    if (surf) blitSurface(ctx, surf, layer.opacity / 100, layer.blendMode);
-    else ctx.restore();
   };
-  // nodes are listed top first; the art is painted bottom up, a group through its own surface when it has opacity or a blend mode
+  const mapMask = (target: CanvasRenderingContext2D, key: string, src: string | undefined) => {
+    if (!src) return;
+    target.save();
+    target.globalCompositeOperation = 'destination-in';
+    target.drawImage(maskCanvas(doc, key, src), 0, 0, mapW, mapH);
+    target.restore();
+  };
+  const nodeLook = (n: TreeNode): { op: number; blend: GlobalCompositeOperation; mask: string | undefined; key: string } => {
+    if (n.kind === 'layer') return { op: n.layer.opacity / 100, blend: n.layer.blendMode, mask: n.layer.mask, key: layerKey(n.layer.id) };
+    const gp = groupProps(doc, n.path);
+    return { op: (gp.opacity ?? 100) / 100, blend: gp.blend ?? 'source-over', mask: gp.mask, key: groupKey(n.path) };
+  };
+  const visibleNode = (n: TreeNode) => (n.kind === 'layer' ? n.layer.visible && passAllows(n.layer, pass) : n.layers.some((l) => l.visible && passAllows(l, pass)));
+  // the node's own content, before its opacity, blend and mask
+  const paintNode = (n: TreeNode, target: CanvasRenderingContext2D, depth: number) => {
+    if (n.kind === 'layer') paintLayer(n.layer, target); else drawNodes(n.children, target, depth);
+  };
+  // nodes are listed top first; the art is painted bottom up. A node with opacity, a blend mode or a mask goes through its own surface,
+  // and layers set to clip are folded into the node below them.
   const drawNodes = (nodes: TreeNode[], ctx: CanvasRenderingContext2D, depth: number) => {
     for (let i = nodes.length - 1; i >= 0; i--) {
       const n = nodes[i];
-      if (n.kind === 'layer') {
-        if (!n.layer.visible || (typeof pass === 'object' && !inGroup(n.layer, pass.group))) continue;
-        drawLayer(n.layer, ctx, depth);
+      if (!visibleNode(n)) { while (i > 0 && isClipped(nodes[i - 1])) i--; continue; } // a hidden base hides what clips to it
+      const clipped: Extract<TreeNode, { kind: 'layer' }>[] = [];
+      while (i > 0 && isClipped(nodes[i - 1])) { i--; const c = nodes[i] as Extract<TreeNode, { kind: 'layer' }>; if (visibleNode(c)) clipped.push(c); }
+      const look = nodeLook(n);
+      if (!clipped.length && look.op >= 1 && look.blend === 'source-over' && !look.mask) {
+        if (n.kind === 'layer') { ctx.save(); paintLayer(n.layer, ctx); ctx.restore(); } else drawNodes(n.children, ctx, depth + 1);
         continue;
       }
-      if (typeof pass === 'object' && !within(n.path, pass.group) && !within(pass.group, n.path)) continue;
-      if (!n.layers.some((l) => l.visible)) continue;
-      const gp = groupProps(doc, n.path), op = (gp.opacity ?? 100) / 100, bm = gp.blend ?? 'source-over';
-      if (op >= 1 && bm === 'source-over') { drawNodes(n.children, ctx, depth + 1); continue; }
-      const surf = getSurface(`group${depth}`, ctx);
-      drawNodes(n.children, surf.ctx, depth + 1);
-      blitSurface(ctx, surf, op, bm);
+      const surf = getSurface(`node${depth}`, ctx);
+      paintNode(n, surf.ctx, depth + 1);
+      for (const c of clipped) {
+        const t = getSurface(`clip${depth}`, ctx);
+        paintLayer(c.layer, t.ctx);
+        mapMask(t.ctx, layerKey(c.layer.id), c.layer.mask);
+        surf.ctx.save();
+        surf.ctx.setTransform(1, 0, 0, 1, 0, 0);
+        surf.ctx.globalCompositeOperation = 'source-atop';
+        surf.ctx.globalAlpha = c.layer.opacity / 100;
+        surf.ctx.drawImage(t.canvas, 0, 0);
+        surf.ctx.restore();
+      }
+      mapMask(surf.ctx, look.key, look.mask);
+      blitSurface(ctx, surf, look.op, look.blend);
     }
   };
+  const isClipped = (n: TreeNode) => n.kind === 'layer' && !!n.layer.clip;
   if (drawsArt) drawNodes([...doc.layers.filter((l) => l.global).map((layer): TreeNode => ({ kind: 'layer', layer })), ...buildTree(doc.layers)], ctx, 0);
   drawStacked(stacked.above);
   mark('art', tArt);

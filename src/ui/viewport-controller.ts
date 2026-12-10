@@ -1,3 +1,4 @@
+import { setMaskListener } from '../render/masks';
 import { diag } from '../core/diag';
 import type { Editor } from '../core/editor';
 import { renderScene } from '../render/scene';
@@ -36,6 +37,7 @@ export class ViewportController {
   constructor(private ed: Editor, private canvas: HTMLCanvasElement, private host: HTMLElement) {
     this.ctx = canvas.getContext('2d')!;
     ed.invalidate = () => this.schedule();
+    setMaskListener(() => this.schedule());
     this.loupeEl = document.createElement('canvas');
     this.loupeEl.className = 'loupe';
     this.loupeEl.hidden = true;
@@ -97,7 +99,7 @@ export class ViewportController {
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.setTransform(dpr * ed.view.zoom, 0, 0, dpr * ed.view.zoom, dpr * ed.view.camX, dpr * ed.view.camY);
     renderScene(ctx, ed.doc, ed.assets, {
-      showGrid: ed.view.showGrid, showLighting: ed.view.showLighting, backdrop: true, preview: ed.preview,
+      showGrid: ed.view.showGrid, showLighting: ed.view.showLighting, backdrop: true, preview: ed.preview, pass: ed.soloPass(),
       underlay: ed.view.showBelow && ed.levelIndex > 0 ? layersOfLevel(ed.doc, ed.levelIndex - 1) : null,
     });
     const o0 = diag.on ? performance.now() : 0;

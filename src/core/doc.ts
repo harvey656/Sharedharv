@@ -168,6 +168,8 @@ export function normalizeElement(raw: unknown): MapElement | null {
   }
 }
 
+const okMask = (v: unknown): boolean => typeof v === 'string' && v.startsWith('data:image/png;base64,') && v.length < 12_000_000;
+
 function normalizeLayer(raw: unknown): Layer | null {
   if (!raw || typeof raw !== 'object') return null;
   const l = raw as Record<string, unknown>;
@@ -180,6 +182,8 @@ function normalizeLayer(raw: unknown): Layer | null {
     visible: bool(l.visible, true),
     locked: bool(l.locked, false),
     opacity: clamp(num(l.opacity, 100), 0, 100),
+    ...(l.clip === true ? { clip: true } : {}),
+    ...(okMask(l.mask) ? { mask: l.mask as string } : {}),
     blendMode: BLEND.includes(bm) ? bm : 'source-over',
     elements: (Array.isArray(l.elements) ? l.elements : []).map(normalizeElement).filter((e): e is MapElement => !!e),
   };
@@ -240,10 +244,11 @@ export function normalizeDoc(raw: unknown): MapDoc {
     for (const [k, v] of Object.entries(r.groups as Record<string, Record<string, unknown>>)) {
       if (!v || typeof v !== 'object' || !doc.layers.some((l) => within(l.group, k)) && !doc.levels?.some((lv) => lv.layers.some((l) => within(l.group, k)))) continue;
       const bm = str(v.blend, 'source-over') as BlendMode;
-      const o: { opacity?: number; blend?: BlendMode } = {};
+      const o: { opacity?: number; blend?: BlendMode; mask?: string } = {};
+      if (okMask(v.mask)) o.mask = v.mask as string;
       if (typeof v.opacity === 'number') o.opacity = clamp(v.opacity, 0, 100);
       if (BLEND.includes(bm) && bm !== 'source-over') o.blend = bm;
-      if (o.opacity !== undefined || o.blend) g[k] = o;
+      if (o.opacity !== undefined || o.blend || o.mask) g[k] = o;
     }
     if (Object.keys(g).length) doc.groups = g;
   }
