@@ -29,6 +29,13 @@ class UIStore {
   sheetFile: File | null = null;
   /** The FX asset whose defaults are being edited. */
   fxAssetId: string | null = null;
+  /** Side panels slid out of view (remembered between visits). */
+  sideHidden: { left: boolean; right: boolean } = (() => { try { return { left: false, right: false, ...JSON.parse(localStorage.getItem('dsp.sideHidden') ?? '{}') }; } catch { return { left: false, right: false }; } })();
+  toggleSide(side: 'left' | 'right') {
+    this.sideHidden = { ...this.sideHidden, [side]: !this.sideHidden[side] };
+    try { localStorage.setItem('dsp.sideHidden', JSON.stringify(this.sideHidden)); } catch { /* ignore */ }
+    this.emit();
+  }
   private fns = new Set<() => void>();
 
   subscribe = (fn: () => void) => { this.fns.add(fn); return () => { this.fns.delete(fn); }; };

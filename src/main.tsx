@@ -3,6 +3,7 @@ import { Editor } from './core/editor';
 import { App } from './ui/App';
 import './ui/styles.css';
 import './ui/mobile/mobile.css';
+import './ui/theme.css';
 
 const editor = new Editor();
 // Handy for debugging and for the automated tests.

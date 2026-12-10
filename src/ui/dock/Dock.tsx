@@ -1,3 +1,4 @@
+import { useUI } from '../hooks';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { dockStore } from './dock-store';
@@ -127,6 +128,7 @@ function dragPx(e: PointerEvent, onMove: (dx: number, dy: number) => void) {
 
 export function Sidebar({ side }: { side: Side }) {
   const dock = useDock();
+  const ui = useUI();
   const l = dock.layout;
   const groups = l[side];
   const col = useRef<HTMLDivElement>(null);
@@ -135,11 +137,16 @@ export function Sidebar({ side }: { side: Side }) {
     return dock.drag ? <div class={`dock-edge ${side}`} data-side={side} data-count={0}>Drop here</div> : null;
   }
   const width = side === 'left' ? l.leftW : l.rightW;
+  const hidden = ui.sideHidden[side] && !dock.drag;
   return (
-    <aside class={`sidebar ${side}`} style={{ width: `${width}px` }} data-side={side} data-count={groups.length}>
+    <aside class={`sidebar ${side} ${hidden ? 'collapsed' : ''}`} style={{ width: hidden ? '0px' : `${width}px` }} data-side={side} data-count={groups.length}>
+      <button class={`side-handle ${side}`} aria-label={hidden ? 'Show panels' : 'Hide panels'} title={hidden ? 'Show panels' : 'Hide panels'} aria-expanded={!hidden} onClick={() => ui.toggleSide(side)}>
+        {(side === 'right') !== hidden ? '›' : '‹'}
+      </button>
       <div class={`side-grip ${side}`} role="separator" aria-orientation="vertical" aria-label="Resize sidebar"
         onPointerDown={(e) => { const w0 = width; dragPx(e, (dx) => dockStore.set(setSideWidth(dockStore.layout, side, w0 + (side === 'left' ? dx : -dx)))); }} />
-      <div class="side-col" ref={col}>
+      <div class="side-clip">
+      <div class="side-col" ref={col} style={{ width: `${width}px` }}>
         {groups.map((g, i) => (
           <>
             <GroupView key={g.id} group={g} side={side} index={i} />
@@ -153,6 +160,7 @@ export function Sidebar({ side }: { side: Side }) {
             )}
           </>
         ))}
+      </div>
       </div>
     </aside>
   );

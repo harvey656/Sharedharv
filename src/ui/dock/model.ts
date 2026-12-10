@@ -24,7 +24,7 @@ const mk = (tabs: PanelId[], weight = 1): Group => ({ id: gid(), tabs, active: t
 export function defaultLayout(): Layout {
   return {
     left: [], leftW: 280, rightW: 310, v: 2,
-    right: [mk(['assets'], 2.6), mk(['inspector', 'world'], 2.4), mk(['layers'], 1.6)],
+    right: [mk(['assets'], 2.2), mk(['inspector', 'world'], 1.9), mk(['layers'], 2.6)],
     floats: [],
   };
 }

@@ -26,6 +26,7 @@ export function installShortcuts(ed: Editor): () => void {
     if (uiStore.dialog || uiStore.confirm) { if (e.key === 'Escape' && !uiStore.confirm) uiStore.close(); return; }
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
+    if (k === 'tab' && !mod && !e.altKey && !e.shiftKey) { e.preventDefault(); uiStore.toggleSide('right'); return; }
 
     if (!mod && !e.altKey && ed.tools[ed.tool].key?.(ed, e)) { e.preventDefault(); return; }
 

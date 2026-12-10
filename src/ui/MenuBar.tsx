@@ -7,7 +7,6 @@ import { dockStore } from './dock/dock-store';
 import { PANEL_IDS, PANEL_TITLES, hidePanel, isVisible, showPanel } from './dock/model';
 import { uiStore } from './ui-store';
 import { exportDungeondraft, exportPack } from './importer';
-import { LayersIcon } from './icons';
 
 export interface Item { label: string; shortcut?: string; run?: () => void; enabled?: boolean; checked?: boolean; sep?: boolean }
 export interface Menu { label: string; items: Item[] }
@@ -68,6 +67,7 @@ export function buildMenus(ed: Editor): Menu[] {
       { label: 'Dynamic Lighting & Shadows', shortcut: 'Shift+L', checked: ed.view.showLighting, run: () => { ed.view.showLighting = !ed.view.showLighting; ed.emit('view'); } },
       { label: 'Snap to Grid', checked: ed.view.snap, run: () => { ed.view.snap = !ed.view.snap; ed.emit('view'); } },
       { sep: true, label: '' },
+      { label: 'Side Panels', shortcut: 'Tab', checked: !uiStore.sideHidden.right, run: () => uiStore.toggleSide('right') },
       { label: 'Performance…', run: () => uiStore.open('perf') },
       { sep: true, label: '' },
       { label: 'Fit Map on Screen', shortcut: '0', run: () => ed.fitToScreen() },
@@ -105,7 +105,7 @@ export function MenuBar() {
   const menus = buildMenus(ed);
   return (
     <header class="menubar" ref={ref}>
-      <div class="brand"><LayersIcon size={15} /> <span>Dungeon Studio Pro</span></div>
+      <div class="brand"><svg class="emblem" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M16 2 28 7v9c0 7-5 12-12 14C9 28 4 23 4 16V7z" fill="#2a1d12" stroke="#d9a441" stroke-width="1.6"/><path d="M16 8l6 4v8l-6 4-6-4v-8z" fill="none" stroke="#d9a441" stroke-width="1.3"/><path d="M16 8v16M10 12l12 8M22 12 10 20" stroke="#d9a441" stroke-width=".8" opacity=".7"/></svg><span class="brand-name">Dungeon Studio <b>Pro</b></span></div>
       {menus.map((m, i) => (
         <div class="menu" key={m.label}>
           <button

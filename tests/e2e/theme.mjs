@@ -1,0 +1,23 @@
+// Slide-in / slide-out side panels and the tool strip.
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import path from 'node:path';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  ✗ FAIL:', m); } else console.log('  ✓', m); };
+const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1480, height: 900 } }); const page = await ctx.newPage();
+const errs = []; page.on('pageerror', (e) => errs.push(String(e)));
+const url = pathToFileURL(path.join(root, 'dist/index.html')).href;
+await page.goto(url); await page.waitForSelector('.dock-tabs');
+const w = () => page.evaluate(() => Math.round(document.querySelector('.sidebar.right').getBoundingClientRect().width));
+ok((await w()) > 200, 'right panels start open');
+ok(await page.locator('.tool-btn span').count() >= 15, 'tools show labels');
+await page.click('.side-handle.right'); await page.waitForTimeout(450);
+ok((await w()) === 0, 'the handle slides the panels out');
+ok(await page.locator('.side-handle.right').isVisible(), 'the handle stays visible to bring them back');
+await page.reload(); await page.waitForSelector('.side-handle.right'); await page.waitForTimeout(450);
+ok((await w()) === 0, 'it stays hidden after a reload');
+await page.keyboard.press('Tab'); await page.waitForTimeout(450);
+ok((await w()) > 200, 'Tab slides them back in');
+ok(errs.length === 0, `no errors ${errs.join('|')}`);
+await b.close(); process.exit(bad ? 1 : 0);
