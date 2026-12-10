@@ -7,7 +7,7 @@ import { findElement } from '../../core/elements';
 
 /** Selection action bar that floats beside whatever is selected, plus the nudge/rotate pad and the long-press menu. */
 export function TouchOverlay() {
-  return <><ActionBar /><NudgePad /><ContextMenu /></>;
+  return <><ActionBar /><NudgePad /><ContextMenu /><MaskDock /><SoloChip /></>;
 }
 
 function rotateSel(ed: ReturnType<typeof useEditor>, deg: number) {
@@ -90,4 +90,36 @@ function ContextMenu() {
       <button role="menuitem" onClick={run(() => ed.fitToScreen())}>Fit map</button>
     </div>
   );
+}
+
+/** Mask painting controls that stay on the map while the Mask brush is active, so the Layers sheet can stay closed. */
+function MaskDock() {
+  const ed = useEditor();
+  useTopics(ed, 'tool', 'selection', 'doc', 'meta');
+  if (ed.tool !== 'mask') return null;
+  const t = ed.maskTarget();
+  const mode = ed.options.maskMode;
+  return (
+    <div class="mask-dock" role="toolbar" aria-label="Mask">
+      <span class="mask-name">{t ? t.name : 'Pick a layer'}</span>
+      {t && !t.src && <><button onClick={() => ed.addMask(false)}>Add mask</button><button onClick={() => ed.addMask(true)}>Add hidden</button></>}
+      {t?.src && (
+        <>
+          <button class={mode === 'hide' ? 'on' : ''} aria-pressed={mode === 'hide'} onClick={() => ed.setOption('maskMode', 'hide')}>Hide</button>
+          <button class={mode === 'reveal' ? 'on' : ''} aria-pressed={mode === 'reveal'} onClick={() => ed.setOption('maskMode', 'reveal')}>Reveal</button>
+          <button onClick={() => ed.invertMask()}>Invert</button>
+          <button aria-label="Delete mask" onClick={() => ed.deleteMask()}><Trash2 size={16} /></button>
+        </>
+      )}
+      <button class="done" onClick={() => ed.setTool('select')}>Done</button>
+    </div>
+  );
+}
+
+/** Reminder (and exit) while a layer or group is soloed. */
+function SoloChip() {
+  const ed = useEditor();
+  useTopics(ed, 'view', 'doc');
+  if (!ed.soloPass()) return null;
+  return <button class="solo-chip" onClick={() => { ed.view.solo = undefined; ed.emit('view'); }}>Solo <X size={14} /></button>;
 }

@@ -139,6 +139,35 @@ console.log('\nphone portrait 390x844');
   await ctx.close();
 }
 
+console.log('\nphone mask brush');
+{
+  const { ctx, page, drag, tap } = await open({ width: 390, height: 844 }, 'phone-mask');
+  await page.evaluate(() => { const e = window.editor; e.loadDemo(); const l = e.doc.layers.find((x) => !x.global && x.elements.length); e.setActiveLayer(l.id); });
+  await page.locator('.m-tool[data-tool="mask"]').scrollIntoViewIfNeeded();
+  await tap('.m-tool[data-tool="mask"]');
+  ok(await page.locator('.mask-dock').count() === 1, 'the mask dock appears with the Mask brush');
+  ok(await page.locator('.mask-dock button:has-text("Add mask")').count() === 1, 'it offers Add mask when the layer has none');
+  const mb = await page.locator('.mask-dock button:has-text("Add mask")').boundingBox();
+  ok(mb.height >= 36 && mb.width >= 44, `dock buttons are touch-sized (${mb.width}×${mb.height})`);
+  await tap('.mask-dock button:has-text("Add mask")');
+  ok(await page.evaluate(() => !!window.editor.maskTarget()?.src), 'Add mask creates a mask on the active layer');
+  ok(await page.locator('.mask-dock button:has-text("Reveal")').count() === 1, 'then shows Hide / Reveal / Invert');
+  const m0 = await page.evaluate(() => window.editor.maskTarget().src);
+  await drag({ x: 120, y: 300 }, { x: 240, y: 340 });
+  ok((await page.evaluate(() => window.editor.maskTarget().src)) !== m0, 'a one-finger drag paints the mask');
+  await tap('.mask-dock button:has-text("Reveal")');
+  ok(await page.evaluate(() => window.editor.options.maskMode) === 'reveal', 'Reveal switches the brush mode without Alt');
+  await page.screenshot({ path: path.join(OUT, 'phone-mask.png') });
+  await tap('.mask-dock button:has-text("Done")');
+  ok(await page.evaluate(() => window.editor.tool) === 'select' && await page.locator('.mask-dock').count() === 0, 'Done leaves the mask brush');
+  // solo chip
+  await page.evaluate(() => { const e = window.editor; e.toggleSolo({ layer: e.activeLayerId }); });
+  await page.waitForSelector('.solo-chip');
+  await tap('.solo-chip');
+  ok(await page.evaluate(() => !window.editor.view.solo) && await page.locator('.solo-chip').count() === 0, 'the Solo chip exits solo');
+  await ctx.close();
+}
+
 // ------------------------------------------------------------ phone, landscape
 console.log('\nphone landscape 844x390');
 {

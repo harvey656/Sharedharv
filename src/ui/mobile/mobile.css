@@ -126,3 +126,13 @@ html.form-phone .label-edit { font-size: 16px; }
 .perf-opt.on { border-color: var(--accent2); background: #0f3a5e; }
 .perf-caps { margin-top: 10px; }
 .viewport canvas.loupe[hidden] { display: none; }
+
+/* Mask brush and solo on touch */
+.mask-dock { position: absolute; z-index: 7; top: 8px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 16px); display: flex; align-items: center; gap: 4px; padding: 4px; background: #2b2b2eee; border: 1px solid #5a5a5f; border-radius: 12px; box-shadow: 0 6px 20px #000a; backdrop-filter: blur(6px); overflow-x: auto; }
+.mask-dock .mask-name { padding: 0 8px; font-size: 12px; color: #aaa; white-space: nowrap; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+.mask-dock button { min-width: 44px; height: 40px; padding: 0 10px; display: grid; place-items: center; border: 0; background: none; border-radius: 8px; color: #e6e6e6; font-size: 13px; white-space: nowrap; }
+.mask-dock button.on, .mask-dock button:active { background: var(--accent); color: #fff; }
+.mask-dock button.done { background: #115ea3; color: #fff; }
+.solo-chip { position: absolute; z-index: 7; left: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; background: #e0b030; color: #111; border: 0; border-radius: 20px; font-weight: 700; box-shadow: 0 4px 14px #0008; }
+html.touch .icon-btn.solo, html.touch .layer-props .btn-mini { min-width: 36px; min-height: 36px; }
+html.touch .mask-bar { gap: 8px; }
