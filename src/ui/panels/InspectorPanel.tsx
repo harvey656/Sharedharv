@@ -211,6 +211,7 @@ export function InspectorPanel() {
               <Check checked={el.blocksLight} onChange={(v) => edit((e) => { e.blocksLight = v; })} label="Casts light & sun shadows" />
               <Slider label="Shadow blur" value={el.shadowBlur} min={0} max={60} format={(v) => `${v}px`}
                 onLive={(v) => edit((e) => { e.shadowBlur = v; }, false)} onCommit={(v) => edit((e) => { e.shadowBlur = v; })} />
+              {!many && el.type === 'stamp' && <Check checked={el.clipRoom !== false} onChange={(v) => edit((e) => { if (e.type === 'stamp') { if (v) delete e.clipRoom; else e.clipRoom = false; } })} label="Keep inside room" />}
               {!many && el.type === 'stamp' && (
                 <Select label="Shape" value={el.shadowShape} options={SHAPES} onChange={(v) => edit((e) => { if (e.type === 'stamp') e.shadowShape = v; })} />
               )}

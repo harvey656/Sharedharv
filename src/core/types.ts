@@ -170,6 +170,8 @@ export interface StampEl extends ElementBase {
   type: 'stamp';
   x: number; y: number; w: number; h: number; rotation: number;
   assetId: string; shadowShape: ShadowShape;
+  /** Objects are kept inside the walled room they sit in (default). false lets them overlap the walls. */
+  clipRoom?: boolean;
 }
 export interface LightEl extends ElementBase {
   type: 'light';

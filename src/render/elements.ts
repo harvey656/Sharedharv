@@ -1,3 +1,4 @@
+import { roomOf, type Room } from '../core/rooms';
 import type { Layer, MapDoc, MapElement, PortalEl } from '../core/types';
 import type { AssetLibrary } from '../assets/library';
 import { DEG } from '../core/geometry';
@@ -15,6 +16,10 @@ import { hasMaterial, materialOf } from '../core/material';
 
 const FALLBACK_FLOOR = '#3d4047';
 const FALLBACK_WALL = '#222428';
+
+/** Walled rooms, for keeping objects inside them; set once per frame by the scene renderer. */
+let rooms: Room[] = [];
+export function setRooms(r: Room[]): void { rooms = r; }
 
 /** Openings that currently cut walls; set once per frame by the scene renderer. */
 let wallCuts: { el: PortalEl; poly: { x: number; y: number }[]; bounds: ReturnType<typeof boundsOfPoints> }[] = [];
@@ -145,6 +150,8 @@ export function drawElement(ctx: CanvasRenderingContext2D, el: MapElement, asset
     case 'label': if (!el.aboveLight) drawLabel(ctx, el, labelMode); break;
     case 'stamp': {
       const a = assets.get(el.assetId);
+      const room = roomOf(rooms, el);
+      if (room) { ctx.beginPath(); room.pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.clip(); }
       ctx.translate(el.x, el.y);
       ctx.rotate((el.rotation || 0) * DEG);
       if (a?.image) ctx.drawImage(a.image, -el.w / 2, -el.h / 2, el.w, el.h);

@@ -161,7 +161,7 @@ export function normalizeElement(raw: unknown): MapElement | null {
     }
     case 'stamp': {
       const ss = str(r.shadowShape, 'auto') as ShadowShape;
-      return { ...base, type: 'stamp', x: num(r.x, 0), y: num(r.y, 0), w: clamp(num(r.w, 70), 1, 5000), h: clamp(num(r.h, 70), 1, 5000), rotation: num(r.rotation, 0), assetId: str(r.assetId, ''), shadowShape: SHADOW.includes(ss) ? ss : 'auto' };
+      return { ...base, type: 'stamp', x: num(r.x, 0), y: num(r.y, 0), w: clamp(num(r.w, 70), 1, 5000), h: clamp(num(r.h, 70), 1, 5000), rotation: num(r.rotation, 0), assetId: str(r.assetId, ''), shadowShape: SHADOW.includes(ss) ? ss : 'auto', ...(r.clipRoom === false ? { clipRoom: false } : {}) };
     }
     case 'light': return { ...base, type: 'light', x: num(r.x, 0), y: num(r.y, 0), color: color(r.color, '#ff9838'), radius: clamp(num(r.radius, 280), 10, 4000), intensity: clamp(num(r.intensity, 1), 0, 2), size: clamp(num(r.size, 10), 0, 200) };
     default: return null;

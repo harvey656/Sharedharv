@@ -6,8 +6,9 @@ import { hexToRgba } from '../core/geometry';
 import { flicker, phaseOf } from '../core/anim';
 import { setFxCycle } from './fx';
 import { setFxScale } from '../core/fx';
-import { drawAllFx, drawAllLabels, drawElement, drawGlow, drawTopFx, drawTopLabels, layerNeedsSurface, setLabelMode, setWallCuts } from './elements';
+import { drawAllFx, drawAllLabels, drawElement, drawGlow, drawTopFx, drawTopLabels, layerNeedsSurface, setLabelMode, setRooms, setWallCuts } from './elements';
 import { collectCuts } from '../core/portals';
+import { collectRooms } from '../core/rooms';
 import { floorLevel } from '../core/material';
 import { renderLighting } from './lighting';
 import { drawWorld } from './world';
@@ -62,6 +63,7 @@ export function drawGrid(ctx: CanvasRenderingContext2D, doc: MapDoc) {
 export function renderScene(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: AssetLibrary, opts: SceneOptions): void {
   const mapW = doc.cols * doc.gridSize, mapH = doc.rows * doc.gridSize;
   setWallCuts(collectCuts(doc));
+  setRooms(collectRooms(doc));
   setLabelMode(opts.labels ?? 'all');
   setFxCycle(opts.cycle);
   setFxScale(doc.fxScale ?? 1);
@@ -93,6 +95,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: 
 
   if (opts.underlay?.length) {
     setWallCuts(collectCuts({ layers: opts.underlay } as MapDoc));
+    setRooms(collectRooms({ layers: opts.underlay }));
     ctx.save();
     ctx.globalAlpha = 0.3;
     for (let l = opts.underlay.length - 1; l >= 0; l--) {
@@ -101,6 +104,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: 
     }
     ctx.restore();
     setWallCuts(collectCuts(doc));
+    setRooms(collectRooms(doc));
   }
 
   // Floors set to "below" / "above" are drawn under / over every layer; the rest stay with their layer.
