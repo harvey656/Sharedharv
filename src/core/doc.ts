@@ -5,6 +5,7 @@ import { uid } from './ids';
 import { makeBox, makeLight, makeStamp, makeWallBox } from './elements';
 import { normalizeWorld } from './world';
 import { ensureGlobals } from './layers';
+import { cleanName, regroup, within } from './groups';
 import { normalizeFxLayers, normalizeFxParams, normalizeFxPoints } from './fx';
 
 export const DEFAULT_GRID = 70;
@@ -175,7 +176,7 @@ function normalizeLayer(raw: unknown): Layer | null {
     id: str(l.id, '') || uid('lyr'),
     ...(l.global === 'lighting' || l.global === 'fx' || l.global === 'placeables' ? { global: l.global } : {}),
     name: str(l.name, 'Layer'),
-    group: str(l.group, ''),
+    group: str(l.group, '').split('/').map((s) => s.trim()).filter(Boolean).map(cleanName).join('/'),
     visible: bool(l.visible, true),
     locked: bool(l.locked, false),
     opacity: clamp(num(l.opacity, 100), 0, 100),
@@ -232,6 +233,20 @@ export function normalizeDoc(raw: unknown): MapDoc {
   }
   ensureGlobals(doc.layers);
   doc.levels?.forEach((lv) => { if (lv.layers !== doc.layers) ensureGlobals(lv.layers); });
+  regroup(doc.layers);
+  doc.levels?.forEach((lv) => { if (lv.layers !== doc.layers) regroup(lv.layers); });
+  if (r.groups && typeof r.groups === 'object') {
+    const g: NonNullable<MapDoc['groups']> = {};
+    for (const [k, v] of Object.entries(r.groups as Record<string, Record<string, unknown>>)) {
+      if (!v || typeof v !== 'object' || !doc.layers.some((l) => within(l.group, k)) && !doc.levels?.some((lv) => lv.layers.some((l) => within(l.group, k)))) continue;
+      const bm = str(v.blend, 'source-over') as BlendMode;
+      const o: { opacity?: number; blend?: BlendMode } = {};
+      if (typeof v.opacity === 'number') o.opacity = clamp(v.opacity, 0, 100);
+      if (BLEND.includes(bm) && bm !== 'source-over') o.blend = bm;
+      if (o.opacity !== undefined || o.blend) g[k] = o;
+    }
+    if (Object.keys(g).length) doc.groups = g;
+  }
   // Guarantee unique ids (hand-edited or merged files).
   const seen = new Set<string>();
   for (const lv of doc.levels?.map((x) => x.layers) ?? [doc.layers]) {

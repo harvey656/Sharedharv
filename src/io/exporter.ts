@@ -4,6 +4,7 @@ import type { AssetLibrary } from '../assets/library';
 import { levelCount, levelDoc, levelName } from '../core/levels';
 import type { ScenePass } from '../render/scene';
 import { writeZip } from '../core/zip';
+import { allGroups } from '../core/groups';
 import { exportProblem, exportSize, renderToCanvas, safeName } from './export';
 import { FORMAT_INFO, encodeImage, type ImageFormat } from './image';
 import { buildUvtt } from './uvtt';
@@ -45,7 +46,7 @@ const toPass = (p: string): ScenePass => (p.startsWith('group:') ? { group: p.sl
 const passSuffix = (p: string) => (p === 'full' ? '' : `_${safeName(p.replace(/^group:/, ''))}`);
 
 export function groupsOf(doc: MapDoc): string[] {
-  return [...new Set(doc.layers.map((l) => l.group).filter(Boolean))];
+  return allGroups(doc.layers);
 }
 
 export const maxAnimPixels = () => perf.caps.animPixels; // frames × width × height, to keep memory sane

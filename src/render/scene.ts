@@ -1,4 +1,5 @@
-import type { LightingQuality, MapDoc, MapElement } from '../core/types';
+import type { LightingQuality, Layer, MapDoc, MapElement } from '../core/types';
+import { buildTree, groupOpacity, groupProps, inGroup, within, type TreeNode } from '../core/groups';
 import type { AssetLibrary } from '../assets/library';
 import { collectScene, elevation, sortedByHeight } from '../core/elements';
 import { hexToRgba } from '../core/geometry';
@@ -106,10 +107,11 @@ export function renderScene(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: 
   const stacked: { below: [MapElement, number][]; above: [MapElement, number][] } = { below: [], above: [] };
   for (let l = doc.layers.length - 1; l >= 0 && drawsArt; l--) {
     const layer = doc.layers[l];
-    if (!layer.visible || (typeof pass === 'object' && layer.group !== pass.group)) continue;
+    if (!layer.visible || (typeof pass === 'object' && !inGroup(layer, pass.group))) continue;
+    const gop = groupOpacity(doc, layer);
     for (const el of layer.elements) {
       const lv = floorLevel(el, assets);
-      if (lv !== 'layer') stacked[lv].push([el, layer.opacity / 100]);
+      if (lv !== 'layer') stacked[lv].push([el, (layer.opacity / 100) * gop]);
     }
   }
   const tEl = (target: CanvasRenderingContext2D, el: MapElement) => {
@@ -125,19 +127,35 @@ export function renderScene(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: 
   const tArt = diag.on ? performance.now() : 0;
   drawStacked(stacked.below);
 
-  for (let l = doc.layers.length - 1; l >= 0 && drawsArt; l--) {
-    const layer = doc.layers[l];
-    if (!layer.visible) continue;
-    if (typeof pass === 'object' && layer.group !== pass.group) continue;
+  const drawLayer = (layer: Layer, ctx: CanvasRenderingContext2D, depth: number) => {
     const grouped = layerNeedsSurface(layer);
-    const surf = grouped ? getSurface('layer', ctx) : null;
+    const surf = grouped ? getSurface(`layer${depth}`, ctx) : null;
     const target = surf ? surf.ctx : ctx;
     if (!grouped) { ctx.save(); }
     for (const el of sortedByHeight(layer.elements)) if (floorLevel(el, assets) === 'layer') tEl(target, el);
     if (opts.preview && opts.preview.layerId === layer.id) drawElement(target, opts.preview.el, assets);
     if (surf) blitSurface(ctx, surf, layer.opacity / 100, layer.blendMode);
     else ctx.restore();
-  }
+  };
+  // nodes are listed top first; the art is painted bottom up, a group through its own surface when it has opacity or a blend mode
+  const drawNodes = (nodes: TreeNode[], ctx: CanvasRenderingContext2D, depth: number) => {
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const n = nodes[i];
+      if (n.kind === 'layer') {
+        if (!n.layer.visible || (typeof pass === 'object' && !inGroup(n.layer, pass.group))) continue;
+        drawLayer(n.layer, ctx, depth);
+        continue;
+      }
+      if (typeof pass === 'object' && !within(n.path, pass.group) && !within(pass.group, n.path)) continue;
+      if (!n.layers.some((l) => l.visible)) continue;
+      const gp = groupProps(doc, n.path), op = (gp.opacity ?? 100) / 100, bm = gp.blend ?? 'source-over';
+      if (op >= 1 && bm === 'source-over') { drawNodes(n.children, ctx, depth + 1); continue; }
+      const surf = getSurface(`group${depth}`, ctx);
+      drawNodes(n.children, surf.ctx, depth + 1);
+      blitSurface(ctx, surf, op, bm);
+    }
+  };
+  if (drawsArt) drawNodes([...doc.layers.filter((l) => l.global).map((layer): TreeNode => ({ kind: 'layer', layer })), ...buildTree(doc.layers)], ctx, 0);
   drawStacked(stacked.above);
   mark('art', tArt);
   const tLight = diag.on ? performance.now() : 0;

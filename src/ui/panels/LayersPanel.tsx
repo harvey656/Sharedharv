@@ -4,6 +4,8 @@ import { useEditor, useTopics } from '../hooks';
 import { Select, Slider } from '../controls';
 import { ChevronsDownUp, ChevronsUpDown, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Folder, FolderPlus, Lock, LockOpen, Plus, Trash2 } from '../icons';
 import { typeLabel } from '../../core/elements';
+import { allGroups, buildTree, groupProps, type TreeNode } from '../../core/groups';
+import { uiStore } from '../ui-store';
 
 const BLENDS: { value: BlendMode; label: string }[] = [
   { value: 'source-over', label: 'Normal' }, { value: 'multiply', label: 'Multiply' }, { value: 'screen', label: 'Screen' },
@@ -26,55 +28,89 @@ export function LayersPanel() {
   const dragId = useRef<string | null>(null);
 
   const layers = ed.doc.layers;
+  const removeGroup = async (path: string) => {
+    const n = ed.groupLayers(path).reduce((c, l) => c + l.elements.length, 0);
+    if (n) {
+      const r = await uiStore.ask({ title: 'Delete group?', message: `Delete “${path.split('/').pop()}”, its layers and ${n} element${n > 1 ? 's' : ''}?`, buttons: [{ id: 'no', label: 'Cancel' }, { id: 'yes', label: 'Delete group', danger: true }] });
+      if (r !== 'yes') return;
+    }
+    ed.deleteGroup(path);
+  };
   const globals = layers.filter((l) => l.global);
-  const tree = layers.filter((l) => !l.global);
   const active = ed.activeLayer;
   const toggleSet = (set: Set<string>, id: string, fn: (s: Set<string>) => void) => { const n = new Set(set); if (n.has(id)) n.delete(id); else n.add(id); fn(n); };
 
-  const groupNames = [...new Set(tree.map((l) => l.group).filter(Boolean))];
+  const groupNames = allGroups(layers);
   const anyOpen = openLayers.size > 0 || groupNames.some((g) => !closedGroups.has(g));
   const toggleAll = () => {
     if (anyOpen) { setOpenLayers(new Set()); setClosedGroups(new Set(groupNames)); } else { setClosedGroups(new Set()); setOpenLayers(new Set(layers.map((l) => l.id))); }
   };
 
-  const moveTo = (id: string, targetId: string, before: boolean) => {
-    if (id === targetId || layers.find((l) => l.id === id)?.global || layers.find((l) => l.id === targetId)?.global) return;
-    const from = layers.findIndex((l) => l.id === id);
-    const [moved] = layers.splice(from, 1);
-    let to = layers.findIndex((l) => l.id === targetId);
-    if (!before) to++;
-    moved.group = layers.find((l) => l.id === targetId)?.group ?? moved.group; // dropping next to a layer joins its group
-    layers.splice(to, 0, moved);
-    ed.commit();
-  };
+  const [gDrop, setGDrop] = useState<{ path: string; pos: 'before' | 'into' | 'after' } | null>(null);
+  const dragGroup = useRef<string | null>(null);
+  const [renamingGroup, setRenamingGroup] = useState<string | null>(null);
+  const clearDrag = () => { dragId.current = null; dragGroup.current = null; setDropTarget(null); setGDrop(null); };
 
-  const rows: preact.JSX.Element[] = [];
-  let lastGroup: string | null = null;
-  tree.forEach((layer) => {
-    if (layer.group !== lastGroup) {
-      lastGroup = layer.group;
-      if (layer.group) {
-        const g = layer.group;
-        const members = layers.filter((l) => l.group === g);
-        const allVisible = members.every((l) => l.visible);
-        rows.push(
-          <div class="group-row" key={`g:${g}:${rows.length}`}>
-            <button class="tree-toggle" onClick={() => toggleSet(closedGroups, g, setClosedGroups)} aria-expanded={!closedGroups.has(g)}>
-              {closedGroups.has(g) ? <ChevronRight size={12} /> : <ChevronDown size={12} />}<Folder size={13} /><span class="tree-name">{g}</span>
-              <span class="dim">{members.length}</span>
-            </button>
-            <button class="icon-btn" title={allVisible ? 'Hide group' : 'Show group'} aria-label="Toggle group visibility" onClick={() => ed.setGroupVisible(g, !allVisible)}>
-              {allVisible ? <Eye size={13} /> : <EyeOff size={13} />}
-            </button>
-          </div>,
-        );
-      }
-    }
-    if (layer.group && closedGroups.has(layer.group)) return;
-    rows.push(renderLayer(layer));
-  });
+  function renderGroup(n: Extract<TreeNode, { kind: 'group' }>, depth: number): preact.JSX.Element {
+    const closed = closedGroups.has(n.path);
+    const allVisible = n.layers.every((l) => l.visible), allLocked = n.layers.every((l) => l.locked);
+    const selected = ed.activeGroup === n.path;
+    const gd = gDrop?.path === n.path ? gDrop.pos : null;
+    return (
+      <div key={`g:${n.path}`}>
+        <div
+          class={`group-row ${selected ? 'active' : ''} ${gd ? `drop-${gd}` : ''}`} style={{ paddingLeft: `${depth * 12 + 4}px` }}
+          draggable={renamingGroup !== n.path}
+          onDragStart={(e) => { dragGroup.current = n.path; dragId.current = null; e.dataTransfer?.setData('text/plain', n.path); }}
+          onDragOver={(e) => {
+            if (!dragId.current && !dragGroup.current) return;
+            e.preventDefault();
+            const r = (e.currentTarget as HTMLElement).getBoundingClientRect(), y = (e.clientY - r.top) / r.height;
+            setGDrop({ path: n.path, pos: y < 0.25 ? 'before' : y > 0.75 && closed ? 'after' : 'into' });
+          }}
+          onDragLeave={() => setGDrop(null)}
+          onDrop={(e) => {
+            e.preventDefault();
+            const pos = gDrop?.pos ?? 'into';
+            if (dragId.current) ed.moveItem({ layer: dragId.current }, { group: n.path, pos });
+            else if (dragGroup.current) ed.moveItem({ group: dragGroup.current }, { group: n.path, pos });
+            clearDrag();
+          }}
+          onDragEnd={clearDrag}
+          onClick={() => { ed.activeGroup = n.path; ed.emit('selection', 'meta'); }}
+        >
+          <button class="tree-toggle chev" title={closed ? 'Expand' : 'Collapse'} onClick={(e) => { e.stopPropagation(); toggleSet(closedGroups, n.path, setClosedGroups); }} aria-expanded={!closed}>
+            {closed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+          </button>
+          <span class="group-label">
+            <Folder size={13} />
+            {renamingGroup === n.path ? (
+              <input
+                class="ps-input rename" autoFocus defaultValue={n.name}
+                onClick={(e) => e.stopPropagation()}
+                onBlur={(e) => { const v = (e.target as HTMLInputElement).value.trim(); if (v && v !== n.name) ed.renameGroup(n.path, v); setRenamingGroup(null); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setRenamingGroup(null); }}
+              />
+            ) : <span class="tree-name" onDblClick={(e) => { e.stopPropagation(); setRenamingGroup(n.path); }} title="Double-click to rename">{n.name}</span>}
+            <span class="dim">{n.layers.length}</span>
+          </span>
+          <button class="icon-btn" title={allVisible ? 'Hide group' : 'Show group'} aria-label="Toggle group visibility" onClick={(e) => { e.stopPropagation(); ed.setGroupVisible(n.path, !allVisible); }}>
+            {allVisible ? <Eye size={13} /> : <EyeOff size={13} class="muted" />}
+          </button>
+          <button class="icon-btn" title={allLocked ? 'Unlock group' : 'Lock group'} aria-label="Toggle group lock" onClick={(e) => { e.stopPropagation(); ed.setGroupLocked(n.path, !allLocked); }}>
+            {allLocked ? <Lock size={13} /> : <LockOpen size={13} class="muted" />}
+          </button>
+        </div>
+        {!closed && renderNodes(n.children, depth + 1)}
+      </div>
+    );
+  }
+  function renderNodes(nodes: TreeNode[], depth: number): preact.JSX.Element[] {
+    return nodes.map((n) => (n.kind === 'group' ? renderGroup(n, depth) : renderLayer(n.layer, depth)));
+  }
+  const rows = renderNodes(buildTree(layers), 0);
 
-  function renderLayer(layer: Layer) {
+  function renderLayer(layer: Layer, depth = 0) {
     const isActive = layer.id === ed.activeLayerId;
     const expanded = openLayers.has(layer.id);
     const dt = dropTarget?.id === layer.id ? dropTarget : null;
@@ -82,18 +118,19 @@ export function LayersPanel() {
     return (
       <div class="layer-block" key={layer.id}>
         <div
-          class={`layer-row ${isActive ? 'active' : ''} ${dt ? (dt.before ? 'drop-before' : 'drop-after') : ''} ${layer.group ? 'grouped' : ''}`}
+          class={`layer-row ${isActive && !ed.activeGroup ? 'active' : ''} ${dt ? (dt.before ? 'drop-before' : 'drop-after') : ''}`}
+          style={{ paddingLeft: `${depth * 12 + 4}px` }}
           draggable={!pinned && renaming !== layer.id}
-          onDragStart={(e) => { dragId.current = layer.id; e.dataTransfer?.setData('text/plain', layer.id); }}
+          onDragStart={(e) => { dragId.current = layer.id; dragGroup.current = null; e.dataTransfer?.setData('text/plain', layer.id); }}
           onDragOver={(e) => {
-            if (!dragId.current) return;
+            if (!dragId.current && !dragGroup.current) return;
             e.preventDefault();
             const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
             setDropTarget({ id: layer.id, before: e.clientY < r.top + r.height / 2 });
           }}
           onDragLeave={() => setDropTarget(null)}
-          onDrop={(e) => { e.preventDefault(); if (dragId.current && dropTarget) moveTo(dragId.current, layer.id, dropTarget.before); dragId.current = null; setDropTarget(null); }}
-          onDragEnd={() => { dragId.current = null; setDropTarget(null); }}
+          onDrop={(e) => { e.preventDefault(); const pos = dropTarget?.before === false ? 'after' : 'before'; if (dragId.current) ed.moveItem({ layer: dragId.current }, { layer: layer.id, pos }); else if (dragGroup.current) ed.moveItem({ group: dragGroup.current }, { layer: layer.id, pos }); clearDrag(); }}
+          onDragEnd={clearDrag}
           onClick={() => ed.setActiveLayer(layer.id)}
         >
           <button class="icon-btn" title={expanded ? 'Collapse' : 'Show elements'} aria-label="Toggle elements" onClick={(e) => { e.stopPropagation(); toggleSet(openLayers, layer.id, setOpenLayers); }}>
@@ -147,7 +184,7 @@ export function LayersPanel() {
   const globalRows = (
     <div class="global-layers" role="group" aria-label="Global layers">
       <div class="layer-section">Global</div>
-      {globals.map(renderLayer)}
+      {globals.map((l) => renderLayer(l))}
       <div class="layer-row global-row">
         <span class="icon-btn spacer" />
         <button class="icon-btn" title={ed.doc.worldOff ? 'Show World look' : 'Hide World look'} aria-label="Toggle World" onClick={() => { ed.doc.worldOff = !ed.doc.worldOff || undefined; ed.commit(); }}>
@@ -174,14 +211,22 @@ export function LayersPanel() {
         <span class="panel-actions">
  <button class="icon-btn" title={anyOpen ? 'Collapse all' : 'Expand all'} aria-label={anyOpen ? 'Collapse all' : 'Expand all'} onClick={toggleAll}>{anyOpen ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}</button>
           <button class="icon-btn" title="New layer" aria-label="New layer" onClick={() => ed.addLayer()}><Plus size={14} /></button>
-          <button class="icon-btn" title="New layer group" aria-label="New group" onClick={() => ed.addGroup()}><FolderPlus size={14} /></button>
-          <button class="icon-btn" title="Duplicate layer" aria-label="Duplicate layer" disabled={!active || !!active.global} onClick={() => active && ed.duplicateLayer(active.id)}><Copy size={13} /></button>
-          <button class="icon-btn" title="Move layer up" aria-label="Move layer up" disabled={!active || !!active.global} onClick={() => active && ed.moveLayer(active.id, -1)}><ArrowUp size={13} /></button>
-          <button class="icon-btn" title="Move layer down" aria-label="Move layer down" disabled={!active || !!active.global} onClick={() => active && ed.moveLayer(active.id, 1)}><ArrowDown size={13} /></button>
-          <button class="icon-btn" title="Delete layer" aria-label="Delete layer" disabled={!active || !!active.global} onClick={() => active && ed.deleteLayer(active.id)}><Trash2 size={13} /></button>
+          <button class="icon-btn" title="New group (inside the selected group)" aria-label="New group" onClick={() => ed.addGroup()}><FolderPlus size={14} /></button>
+          <button class="icon-btn" title="Put the selected layer in a new group" aria-label="Group layer" disabled={!!ed.activeGroup || !active || !!active.global} onClick={() => ed.groupActiveLayer()}><Folder size={14} /></button>
+          <button class="icon-btn" title="Duplicate layer" aria-label="Duplicate layer" disabled={!!ed.activeGroup || !active || !!active.global} onClick={() => active && ed.duplicateLayer(active.id)}><Copy size={13} /></button>
+          <button class="icon-btn" title="Move layer up" aria-label="Move layer up" disabled={!ed.activeGroup && (!active || !!active.global)} onClick={() => (ed.activeGroup ? ed.moveGroup(ed.activeGroup, -1) : active && ed.moveLayer(active.id, -1))}><ArrowUp size={13} /></button>
+          <button class="icon-btn" title="Move layer down" aria-label="Move layer down" disabled={!ed.activeGroup && (!active || !!active.global)} onClick={() => (ed.activeGroup ? ed.moveGroup(ed.activeGroup, 1) : active && ed.moveLayer(active.id, 1))}><ArrowDown size={13} /></button>
+          <button class="icon-btn" title="Delete layer" aria-label="Delete layer" disabled={!ed.activeGroup && (!active || !!active.global)} onClick={() => (ed.activeGroup ? void removeGroup(ed.activeGroup) : active && ed.deleteLayer(active.id))}><Trash2 size={13} /></button>
         </span>
       </div>
-      {active && !active.global && (
+      {ed.activeGroup && (
+        <div class="layer-props">
+          <Select label="Blend" value={groupProps(ed.doc, ed.activeGroup).blend ?? 'source-over'} options={BLENDS} onChange={(v) => ed.patchGroup(ed.activeGroup, { blend: v })} width={96} />
+          <Slider label="Op" value={groupProps(ed.doc, ed.activeGroup).opacity ?? 100} min={0} max={100} format={(v) => `${v}%`} onLive={(v) => ed.patchGroup(ed.activeGroup, { opacity: v }, false)} onCommit={(v) => ed.patchGroup(ed.activeGroup, { opacity: v })} width={130} />
+          <button class="btn-mini" title="Move its layers out and remove the group" onClick={() => ed.ungroup(ed.activeGroup)}>Ungroup</button>
+        </div>
+      )}
+      {!ed.activeGroup && active && !active.global && (
         <div class="layer-props">
           <Select label="Blend" value={active.blendMode} options={BLENDS} onChange={(v) => ed.setLayerBlend(active.id, v)} width={96} />
           <Slider label="Op" value={active.opacity} min={0} max={100} format={(v) => `${v}%`} onLive={(v) => ed.patchLayer(active.id, { opacity: v }, false)} onCommit={(v) => ed.patchLayer(active.id, { opacity: v })} width={130} />

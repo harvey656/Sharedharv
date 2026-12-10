@@ -247,6 +247,8 @@ export interface MapDoc {
   world?: World;
   /** The World look (time of day, weather, grading) is switched off. */
   worldOff?: boolean;
+  /** Look settings of layer groups, keyed by group path ("Architecture/Ground floor"). */
+  groups?: Record<string, { opacity?: number; blend?: BlendMode }>;
   /** Multiplies every effect's particle count (1 = as authored). */
   fxScale?: number;
   layers: Layer[];      // layers of the ACTIVE level; index 0 = top of stack, drawn last

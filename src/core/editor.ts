@@ -15,6 +15,7 @@ import { hasMaterial } from './material';
 import { CUSTOM_FX, applyRecipe, areaSize, fxParamsOf, scaledCount } from './fx';
 import { makeEmitter, makeWallBox, makeWallPath } from './elements';
 import { ensureGlobals, firstTreeIndex, routeLayer, treeLayers } from './layers';
+import { type Drag, type Drop, type GroupProps, buildTree, cleanName, inGroup, join, moveItem, parentOf, regroup, renameGroup, ungroup } from './groups';
 import { forgetTerrain } from '../render/terrain';
 import { createTools, type Tool } from '../tools';
 
@@ -187,9 +188,12 @@ export class Editor {
   selectAll(): void {
     this.select(this.doc.layers.filter((l) => l.visible && !l.locked).flatMap((l) => l.elements.filter((e) => !e.hidden).map((e) => e.id)));
   }
+  /** The group row last clicked in the Layers panel ('' = none): new layers and groups are made inside it. */
+  activeGroup = '';
   setActiveLayer(id: string): void {
-    if (this.activeLayerId === id) return;
+    if (this.activeLayerId === id && !this.activeGroup) return;
     this.activeLayerId = id;
+    this.activeGroup = '';
     this.emit('selection', 'meta');
   }
 
@@ -472,21 +476,73 @@ export class Editor {
 
   addLayer(group?: string): Layer {
     const active = this.activeLayer;
-    const layer = newLayer(`Layer ${treeLayers(this.doc.layers).length + 1}`, group ?? (active?.global ? '' : active?.group) ?? '');
-    const i = active ? this.layerIndex(active.id) : -1;
+    const into = group ?? (this.activeGroup || (active?.global ? '' : active?.group) || '');
+    const layer = newLayer(`Layer ${treeLayers(this.doc.layers).length + 1}`, into);
+    const anchor = this.activeGroup ? this.doc.layers.find((l) => inGroup(l, this.activeGroup)) : active;
+    const i = anchor ? this.layerIndex(anchor.id) : -1;
     this.doc.layers.splice(Math.max(i, firstTreeIndex(this.doc.layers)), 0, layer);
     this.activeLayerId = layer.id;
+    this.activeGroup = '';
     this.commit();
     return layer;
   }
+  /** A new group (with one empty layer) inside the selected group, or at the top level. */
   addGroup(): Layer {
-    const name = `Group ${new Set(this.doc.layers.map((l) => l.group)).size + 1}`;
-    const layer = newLayer('Layer 1', name);
-    this.doc.layers.splice(firstTreeIndex(this.doc.layers), 0, layer);
+    const parent = this.activeGroup || '';
+    let n = 1, path = join(parent, `Group ${n}`);
+    while (this.doc.layers.some((l) => inGroup(l, path))) path = join(parent, `Group ${++n}`);
+    const layer = newLayer('Layer 1', path);
+    const anchor = parent ? this.doc.layers.find((l) => inGroup(l, parent)) : undefined;
+    this.doc.layers.splice(anchor ? this.layerIndex(anchor.id) : firstTreeIndex(this.doc.layers), 0, layer);
+    regroup(this.doc.layers);
     this.activeLayerId = layer.id;
+    this.activeGroup = '';
     this.commit();
     return layer;
   }
+  /** Puts the active layer in a new group of its own. */
+  groupActiveLayer(): void {
+    const l = this.activeLayer;
+    if (!l || l.global) return;
+    let n = 1, path = join(l.group, `Group ${n}`);
+    while (this.doc.layers.some((x) => inGroup(x, path))) path = join(l.group, `Group ${++n}`);
+    l.group = path;
+    this.commit();
+  }
+  /** Rows of a group: its layers (nested ones included). */
+  groupLayers(path: string): Layer[] { return this.doc.layers.filter((l) => inGroup(l, path)); }
+  setGroupVisible(path: string, visible: boolean): void { for (const l of this.groupLayers(path)) l.visible = visible; this.commit(); }
+  setGroupLocked(path: string, locked: boolean): void { for (const l of this.groupLayers(path)) l.locked = locked; this.commit(); }
+  patchGroup(path: string, patch: GroupProps, commit = true): void {
+    const g = (this.doc.groups ??= {});
+    const cur = { ...g[path], ...patch };
+    if (cur.opacity === 100 || cur.opacity === undefined) delete cur.opacity;
+    if (cur.blend === 'source-over' || !cur.blend) delete cur.blend;
+    if (Object.keys(cur).length) g[path] = cur; else delete g[path];
+    if (!Object.keys(g).length) delete this.doc.groups;
+    if (commit) this.commit(); else this.touch();
+  }
+  renameGroup(path: string, name: string): void {
+    if (!renameGroup(this.doc.layers, this.doc.groups, path, name)) { this.toast('A group with that name already exists here.'); return; }
+    if (this.activeGroup === path) this.activeGroup = join(parentOf(path), cleanName(name));
+    this.commit();
+  }
+  ungroup(path: string): void { ungroup(this.doc.layers, this.doc.groups, path); if (this.activeGroup === path) this.activeGroup = ''; this.commit(); }
+  /** Deletes a group with everything in it. */
+  deleteGroup(path: string): void {
+    const gone = this.groupLayers(path);
+    if (treeLayers(this.doc.layers).length <= gone.length) { this.toast('A map needs at least one layer.'); return; }
+    for (const l of gone) for (const e of l.elements) forgetTerrain(e.id);
+    this.doc.layers = this.doc.layers.filter((l) => !gone.includes(l));
+    if (gone.some((l) => l.id === this.activeLayerId)) this.activeLayerId = this.defaultLayerId(this.doc);
+    for (const k of Object.keys(this.doc.groups ?? {})) if (k === path || k.startsWith(path + '/')) delete this.doc.groups![k];
+    this.activeGroup = '';
+    const ids = new Set(allElements(this.doc).map((e) => e.id));
+    this.selection = this.selection.filter((s) => ids.has(s));
+    this.commit();
+    this.emit('selection');
+  }
+  moveItem(drag: Drag, drop: Drop): void { if (moveItem(this.doc.layers, this.doc.groups, drag, drop)) this.commit(); }
   duplicateLayer(id: string): void {
     const i = this.layerIndex(id);
     if (i < 0) return;
@@ -511,13 +567,24 @@ export class Editor {
     this.commit();
     this.emit('selection');
   }
-  /** dir -1 moves toward the top of the stack. */
+  /** dir -1 moves toward the top of the stack, past its sibling layer or group. */
   moveLayer(id: string, dir: -1 | 1): void {
-    const i = this.layerIndex(id), j = i + dir;
-    if (i < 0 || this.doc.layers[i].global || j < firstTreeIndex(this.doc.layers) || j >= this.doc.layers.length) return;
-    const [l] = this.doc.layers.splice(i, 1);
-    this.doc.layers.splice(j, 0, l);
-    this.commit();
+    const l = this.doc.layers.find((x) => x.id === id);
+    if (l && !l.global) this.step((n) => n.kind === 'layer' && n.layer.id === id, { layer: id }, dir);
+  }
+  moveGroup(path: string, dir: -1 | 1): void { this.step((n) => n.kind === 'group' && n.path === path, { group: path }, dir); }
+  private step(match: (n: ReturnType<typeof buildTree>[number]) => boolean, drag: Drag, dir: -1 | 1): void {
+    const find = (ns: ReturnType<typeof buildTree>): ReturnType<typeof buildTree> | null => {
+      if (ns.some(match)) return ns;
+      for (const n of ns) if (n.kind === 'group') { const r = find(n.children); if (r) return r; }
+      return null;
+    };
+    const siblings = find(buildTree(this.doc.layers));
+    if (!siblings) return;
+    const t = siblings[siblings.findIndex(match) + dir];
+    if (!t) return;
+    const drop: Drop = t.kind === 'layer' ? { layer: t.layer.id, pos: dir < 0 ? 'before' : 'after' } : { group: t.path, pos: dir < 0 ? 'before' : 'after' };
+    if (moveItem(this.doc.layers, this.doc.groups, drag, drop)) this.commit();
   }
   patchLayer(id: string, patch: Partial<Pick<Layer, 'name' | 'group' | 'visible' | 'locked' | 'opacity' | 'blendMode'>>, commit = true): void {
     const l = this.doc.layers.find((x) => x.id === id);
@@ -525,10 +592,6 @@ export class Editor {
     if (l.global) { delete patch.name; delete patch.group; delete patch.blendMode; } // global layers keep their name and place
     Object.assign(l, patch);
     if (commit) this.commit(); else this.touch();
-  }
-  setGroupVisible(group: string, visible: boolean): void {
-    for (const l of this.doc.layers) if (l.group === group) l.visible = visible;
-    this.commit();
   }
   setLayerBlend(id: string, mode: BlendMode): void { this.patchLayer(id, { blendMode: mode }); }
 
