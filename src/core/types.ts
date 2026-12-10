@@ -183,6 +183,8 @@ export type ElementType = MapElement['type'];
 
 export interface Layer {
   id: string;
+  /** Set on the pinned global layers (Lighting, Effects, Placeables). */
+  global?: 'lighting' | 'fx' | 'placeables';
   name: string;
   group: string;
   visible: boolean;
@@ -243,6 +245,8 @@ export interface MapDoc {
   sunlight: Sunlight;
   lighting: LightingSettings;
   world?: World;
+  /** The World look (time of day, weather, grading) is switched off. */
+  worldOff?: boolean;
   /** Multiplies every effect's particle count (1 = as authored). */
   fxScale?: number;
   layers: Layer[];      // layers of the ACTIVE level; index 0 = top of stack, drawn last

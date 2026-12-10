@@ -1,3 +1,4 @@
+import { firstTreeIndex, globalLayer, treeLayers } from '../core/layers';
 import type { Editor } from '../core/editor';
 import { newLayer } from '../core/doc';
 import { buildElements, type GenMap } from '../core/gen/model';
@@ -30,14 +31,14 @@ export async function createFromGen(ed: Editor, map: GenMap, o: CreateOpts): Pro
   if (art) base.unshift(makeStamp({ assetId: art, x: (map.cols * grid) / 2, y: (map.rows * grid) / 2, w: map.cols * grid, h: map.rows * grid, height: 0, dropShadow: false, blocksLight: false }));
   if (fresh) {
     ed.newDocument({ title: o.title || map.title, cols: Math.max(8, map.cols), rows: Math.max(8, map.rows), gridSize: grid, baseFill: null });
-    const L = ed.doc.layers;
-    L[3].elements.push(...base); L[2].elements.push(...built.walls); L[1].elements.push(...built.props); L[0].elements.push(...built.lights);
+    const T = treeLayers(ed.doc.layers), G = (k: 'lighting' | 'placeables') => globalLayer(ed.doc.layers, k)!;
+    T[T.length - 1].elements.push(...base); T[0].elements.push(...built.walls); G('placeables').elements.push(...built.props); G('lighting').elements.push(...built.lights);
   } else {
     if (map.cols > ed.doc.cols || map.rows > ed.doc.rows) ed.resizeMap(Math.max(map.cols, ed.doc.cols), Math.max(map.rows, ed.doc.rows));
     const group = `Imported: ${map.title}`;
-    ed.doc.layers.unshift(newLayer(`${map.title} floors`, group, base), newLayer(`${map.title} walls`, group, built.walls), newLayer(`${map.title} props`, group, built.props), newLayer(`${map.title} lights`, group, built.lights));
-    // listed top→bottom: lights, props, walls, floors
-    const n = ed.doc.layers.splice(0, 4); ed.doc.layers.unshift(n[3], n[2], n[1], n[0]);
+    // tree layers listed top→bottom: walls, floors; props and lights go to their global layers
+    ed.doc.layers.splice(firstTreeIndex(ed.doc.layers), 0, newLayer(`${map.title} walls`, group, built.walls), newLayer(`${map.title} floors`, group, base));
+    globalLayer(ed.doc.layers, 'placeables')!.elements.push(...built.props); globalLayer(ed.doc.layers, 'lighting')!.elements.push(...built.lights);
   }
   ed.commit();
   ed.fitToScreen();

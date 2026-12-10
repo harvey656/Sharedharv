@@ -331,3 +331,7 @@ kbd { background: #1c1c1e; border: 1px solid #484848; border-bottom-width: 2px; 
 .fx-row .ctl.slider { flex: 1; }
 .ov-dot { background: none; border: 0; color: #e0a030; cursor: pointer; font-size: 10px; padding: 0 2px; }
 .btn-mini.on { background: #3d5a80; border-color: #5a82b4; color: #fff; }
+.layer-section { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: #8d8d95; padding: 5px 8px 2px; }
+.global-layers .layer-row { background: #26262b; }
+.global-layers .layer-row.active { background: #2f4968; }
+.icon-btn.spacer { width: 18px; display: inline-block; }

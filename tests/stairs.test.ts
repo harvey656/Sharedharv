@@ -1,3 +1,4 @@
+import { allElements } from '../src/core/elements';
 import { describe, expect, it } from 'vitest';
 import { createDoc, normalizeDoc } from '../src/core/doc';
 import { hitTest, makeStairs, elementBounds } from '../src/core/elements';
@@ -19,7 +20,7 @@ describe('stairs', () => {
     const d = createDoc();
     d.layers[0].elements.push(makeStairs({ x: 10, y: 20, dir: 'down', style: 'spiral', steps: 12 }));
     const back = normalizeDoc(JSON.parse(JSON.stringify(d)));
-    const el = back.layers[0].elements[0] as StairsEl;
+    const el = allElements(back).find((e) => e.type === 'stairs') as StairsEl;
     expect(el.type).toBe('stairs');
     expect(el.dir).toBe('down');
     expect(el.style).toBe('spiral');

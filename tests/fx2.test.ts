@@ -1,3 +1,4 @@
+import { allElements } from '../src/core/elements';
 import { describe, expect, it } from 'vitest';
 import { applyRecipe, emitterParticles, fxRawCount, markOv, normalizeFxParams, recipeOf, resetFxKey, scaledCount, setFxScale } from '../src/core/fx';
 import { FX_PRESETS } from '../src/core/fx-presets';
@@ -52,7 +53,7 @@ describe('fx v2', () => {
     const doc = createDoc();
     doc.layers[0].elements.push(el);
     const back = normalizeDoc(JSON.parse(JSON.stringify(doc)));
-    const e2 = back.layers[0].elements.find((e) => e.type === 'emitter') as EmitterEl;
+    const e2 = allElements(back).find((e) => e.type === 'emitter') as EmitterEl;
     expect(e2.layers).toEqual(el.layers);
     expect(emitterParticles(e2)).toEqual(emitterParticles(el));
   });

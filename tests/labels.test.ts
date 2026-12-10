@@ -1,3 +1,4 @@
+import { allElements } from '../src/core/elements';
 import { describe, expect, it } from 'vitest';
 import { createDoc, normalizeDoc } from '../src/core/doc';
 import { elementBounds, hitTest, makeLabel } from '../src/core/elements';
@@ -26,10 +27,10 @@ describe('labels', () => {
     const d = createDoc();
     d.layers[0].elements.push(makeLabel({ x: 1, y: 2, text: 'Trap!', gmOnly: true, outline: '', font: 'hand', size: 40 }));
     const back = normalizeDoc(JSON.parse(JSON.stringify(d)));
-    const l = back.layers[0].elements[0];
+    const l = allElements(back)[0];
     expect(l.type === 'label' && l.gmOnly && l.outline === '' && l.font === 'hand' && l.size === 40 && l.text).toBe('Trap!');
     const odd = normalizeDoc({ layers: [{ elements: [{ type: 'label', x: 0, y: 0, text: 'x', font: 'comic', size: 9999, color: 'red' }] }] });
-    const o = odd.layers[0].elements[0];
+    const o = allElements(odd)[0];
     expect(o.type === 'label' && o.font === 'serif' && o.size === 400 && o.color).toBe('#f5f1e6');
   });
 });

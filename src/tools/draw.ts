@@ -48,11 +48,11 @@ function rectTool(id: 'box' | 'wallbox' | 'ellipse'): Tool {
     down(ed, p) {
       if (!layerOk(ed)) return;
       start = p.world;
-      ed.preview = { layerId: ed.activeLayerId, el: build(ed, start, start, false) };
+      { const el = build(ed, start, start, false); ed.preview = { layerId: ed.routeLayerId(el), el }; }
     },
     move(ed, p) {
       if (!start || !ed.preview) return;
-      ed.preview = { layerId: ed.activeLayerId, el: build(ed, start, p.world, p.shift) };
+      { const el = build(ed, start, p.world, p.shift); ed.preview = { layerId: ed.routeLayerId(el), el }; }
       ed.touch();
     },
     up(ed, p) {
@@ -149,7 +149,7 @@ function terrainTool(): Tool {
         el.points = Array.from({ length: n + 1 }, (_, i) => ({ x: a.x + ((p.raw.x - a.x) * i) / n, y: a.y + ((p.raw.y - a.y) * i) / n, seed: Math.random() }));
       }
       sample(p);
-      ed.activeLayer!.elements.push(el); // live in the layer so layer order is correct while painting
+      (ed.doc.layers.find((l) => l.id === ed.routeLayerId(el!)) ?? ed.activeLayer!).elements.push(el!); // live in the layer so layer order is correct while painting
       ed.touch();
     },
     move(ed, p) {

@@ -42,7 +42,7 @@ export function addLevel(d: MapDoc, copy: boolean): number {
   const levels = ensure(d);
   sync(d);
   const at = levelIndex(d) + 1;
-  const layers = copy ? cloneLayers(d.layers) : d.layers.map((l) => ({ ...newLayer(l.name, l.group), blendMode: l.blendMode, opacity: l.opacity }));
+  const layers = copy ? cloneLayers(d.layers) : d.layers.map((l) => ({ ...newLayer(l.name, l.group), ...(l.global ? { global: l.global } : {}), blendMode: l.blendMode, opacity: l.opacity }));
   levels.splice(at, 0, { id: uid('lvl'), name: nextName(levels), layers });
   d.activeLevel = at;
   d.layers = layers;

@@ -14,6 +14,7 @@ import type { Asset } from '../assets/asset';
 import { hasMaterial } from './material';
 import { CUSTOM_FX, applyRecipe, areaSize, fxParamsOf, scaledCount } from './fx';
 import { makeEmitter, makeWallBox, makeWallPath } from './elements';
+import { ensureGlobals, firstTreeIndex, routeLayer, treeLayers } from './layers';
 import { forgetTerrain } from '../render/terrain';
 import { createTools, type Tool } from '../tools';
 
@@ -61,7 +62,7 @@ export class Editor {
   invalidate: () => void = () => {};
 
   constructor() {
-    this.activeLayerId = this.doc.layers.find((l) => l.name.includes('Room'))?.id ?? this.doc.layers[0].id;
+    this.activeLayerId = this.defaultLayerId(this.doc);
     this.history.reset(this.doc);
     this.assets.subscribe(() => { this.emit('assets'); this.invalidate(); });
   }
@@ -99,7 +100,7 @@ export class Editor {
   newDocument(opts: Parameters<typeof createDoc>[0]): void {
     const doc = createDoc(opts);
     this.selection = [];
-    this.activeLayerId = doc.layers[2].id;
+    this.activeLayerId = this.defaultLayerId(doc);
     this.fileName = null; this.fileToken = null;
     this.setDoc(doc, { dirty: false, fit: true });
   }
@@ -107,7 +108,7 @@ export class Editor {
   loadDemo(): void {
     const doc = createDemoDoc();
     this.selection = [];
-    this.activeLayerId = doc.layers.find((l) => l.name.includes('Room'))?.id ?? doc.layers[0].id;
+    this.activeLayerId = this.defaultLayerId(doc);
     this.fileName = null; this.fileToken = null;
     this.setDoc(doc, { dirty: false, fit: true });
   }
@@ -147,7 +148,7 @@ export class Editor {
   private afterLevelChange(): void {
     this.selection = [];
     const usable = this.doc.layers.filter((l) => !l.locked && l.visible);
-    this.activeLayerId = (usable.find((l) => /room|floor/i.test(l.name)) ?? usable[0] ?? this.doc.layers[0]).id;
+    this.activeLayerId = this.defaultLayerId(this.doc, usable);
     this.preview = null;
     this.emit('doc', 'selection', 'meta');
   }
@@ -156,6 +157,13 @@ export class Editor {
   touch(): void { this.emit('doc'); }
 
   // ------------------------------------------------------------ selection
+  /** The tree layer new work lands on by default. */
+  private defaultLayerId(doc: MapDoc, from: Layer[] = doc.layers): string {
+    const tree = treeLayers(from);
+    return (tree.find((l) => /room|floor/i.test(l.name)) ?? tree[0] ?? doc.layers[0]).id;
+  }
+  /** Where `el` would be filed: its global layer, or the active tree layer. */
+  routeLayerId(el: MapElement): string { return routeLayer(this.doc, el, this.activeLayerId)?.id ?? this.activeLayerId; }
   get activeLayer(): Layer | undefined { return this.doc.layers.find((l) => l.id === this.activeLayerId); }
 
   selectedElements(): MapElement[] {
@@ -192,7 +200,7 @@ export class Editor {
   }
 
   // ------------------------------------------------------------ element operations
-  addElement(el: MapElement, layerId = this.activeLayerId, select = true): MapElement | null {
+  addElement(el: MapElement, layerId = this.routeLayerId(el), select = true): MapElement | null {
     const layer = this.doc.layers.find((l) => l.id === layerId);
     if (!layer) return null;
     if (layer.locked) { this.toast('That layer is locked. Unlock it in the Layers panel.'); return null; }
@@ -246,13 +254,19 @@ export class Editor {
   cut(): void { this.copy(); this.deleteSelection(); }
   paste(): void {
     if (!this.clipboard.length) return;
-    const layer = this.activeLayer;
-    if (!layer || layer.locked) { this.toast('Select an unlocked layer to paste into.'); return; }
     const copies = this.clipboard.map((e) => { const c = cloneElement(e); translateElement(c, this.doc.gridSize / 2, this.doc.gridSize / 2); return c; });
-    layer.elements.push(...copies);
+    if (!this.fileCopies(copies)) return;
     this.clipboard = copies.map((c) => structuredClone(c)); // successive pastes cascade
     this.select(copies.map((c) => c.id));
     this.commit();
+  }
+
+  /** Files pasted copies in their layers (global kinds in their global layer, the rest in the active tree layer). */
+  private fileCopies(copies: MapElement[]): boolean {
+    const targets = copies.map((c) => routeLayer(this.doc, c, this.activeLayerId));
+    if (targets.some((t) => !t || t.locked)) { this.toast('Select an unlocked layer to paste into.'); return false; }
+    copies.forEach((c, i) => targets[i]!.elements.push(c));
+    return true;
   }
 
   /** Paste with the copied group centred on a world point. */
@@ -262,10 +276,8 @@ export class Editor {
     for (const e of this.clipboard) r = unionRect(r, elementBounds(e, this.assets));
     const s = this.snapPoint(at);
     const dx = s.x - (r ? r.x + r.w / 2 : 0), dy = s.y - (r ? r.y + r.h / 2 : 0);
-    const layer = this.activeLayer;
-    if (!layer || layer.locked) { this.toast('Select an unlocked layer to paste into.'); return; }
     const copies = this.clipboard.map((e) => { const c = cloneElement(e); translateElement(c, dx, dy); return c; });
-    layer.elements.push(...copies);
+    if (!this.fileCopies(copies)) return;
     this.select(copies.map((c) => c.id));
     this.commit();
   }
@@ -322,7 +334,8 @@ export class Editor {
     }
     if (!moving.length) return;
     target.elements.push(...moving);
-    this.activeLayerId = layerId;
+    ensureGlobals(this.doc.layers); // lights, effects and labels go back to their global layer
+    this.activeLayerId = target.global ? this.activeLayerId : layerId;
     this.commit();
   }
 
@@ -397,7 +410,7 @@ export class Editor {
         made.push(this.makeFx(asset, c.x, c.y, { area: 'poly', pts: f.points.map((p) => ({ x: p.x - c.x, y: p.y - c.y })), radius: 0 }));
       }
     }
-    const layer = this.activeLayer;
+    const layer = made[0] ? routeLayer(this.doc, made[0], this.activeLayerId) : undefined;
     if (!made.length || !layer) return 0;
     if (layer.locked) { this.toast('That layer is locked. Unlock it in the Layers panel.'); return 0; }
     for (const e of made) { layer.elements.push(e); n++; }
@@ -459,9 +472,9 @@ export class Editor {
 
   addLayer(group?: string): Layer {
     const active = this.activeLayer;
-    const layer = newLayer(`Layer ${this.doc.layers.length + 1}`, group ?? active?.group ?? '');
+    const layer = newLayer(`Layer ${treeLayers(this.doc.layers).length + 1}`, group ?? (active?.global ? '' : active?.group) ?? '');
     const i = active ? this.layerIndex(active.id) : -1;
-    this.doc.layers.splice(i < 0 ? 0 : i, 0, layer);
+    this.doc.layers.splice(Math.max(i, firstTreeIndex(this.doc.layers)), 0, layer);
     this.activeLayerId = layer.id;
     this.commit();
     return layer;
@@ -469,7 +482,7 @@ export class Editor {
   addGroup(): Layer {
     const name = `Group ${new Set(this.doc.layers.map((l) => l.group)).size + 1}`;
     const layer = newLayer('Layer 1', name);
-    this.doc.layers.unshift(layer);
+    this.doc.layers.splice(firstTreeIndex(this.doc.layers), 0, layer);
     this.activeLayerId = layer.id;
     this.commit();
     return layer;
@@ -478,6 +491,7 @@ export class Editor {
     const i = this.layerIndex(id);
     if (i < 0) return;
     const src = this.doc.layers[i];
+    if (src.global) { this.toast('Global layers cannot be duplicated.'); return; }
     const copy: Layer = { ...structuredClone(src), id: uid('lyr'), name: `${src.name} copy` };
     copy.elements = copy.elements.map((e) => ({ ...e, id: uid() }));
     this.doc.layers.splice(i, 0, copy);
@@ -485,9 +499,10 @@ export class Editor {
     this.commit();
   }
   deleteLayer(id: string): void {
-    if (this.doc.layers.length <= 1) { this.toast('A map needs at least one layer.'); return; }
     const i = this.layerIndex(id);
     if (i < 0) return;
+    if (this.doc.layers[i].global) { this.toast('Global layers cannot be deleted.'); return; }
+    if (treeLayers(this.doc.layers).length <= 1) { this.toast('A map needs at least one layer.'); return; }
     for (const e of this.doc.layers[i].elements) forgetTerrain(e.id);
     this.doc.layers.splice(i, 1);
     if (this.activeLayerId === id) this.activeLayerId = this.doc.layers[Math.min(i, this.doc.layers.length - 1)].id;
@@ -499,7 +514,7 @@ export class Editor {
   /** dir -1 moves toward the top of the stack. */
   moveLayer(id: string, dir: -1 | 1): void {
     const i = this.layerIndex(id), j = i + dir;
-    if (i < 0 || j < 0 || j >= this.doc.layers.length) return;
+    if (i < 0 || this.doc.layers[i].global || j < firstTreeIndex(this.doc.layers) || j >= this.doc.layers.length) return;
     const [l] = this.doc.layers.splice(i, 1);
     this.doc.layers.splice(j, 0, l);
     this.commit();
@@ -507,6 +522,7 @@ export class Editor {
   patchLayer(id: string, patch: Partial<Pick<Layer, 'name' | 'group' | 'visible' | 'locked' | 'opacity' | 'blendMode'>>, commit = true): void {
     const l = this.doc.layers.find((x) => x.id === id);
     if (!l) return;
+    if (l.global) { delete patch.name; delete patch.group; delete patch.blendMode; } // global layers keep their name and place
     Object.assign(l, patch);
     if (commit) this.commit(); else this.touch();
   }
@@ -620,9 +636,9 @@ export class Editor {
     if (asset.category === 'portals') { this.setTool('portal'); this.options.portalAsset = asset.id; if (asset.w) this.options.portalWidth = Math.max(0.5, Math.min(4, Math.round((asset.w / this.doc.gridSize) * 2) / 2)); }
     if (asset.category === 'stairs') { this.setTool('stairs'); this.options.stairsAsset = asset.id; }
     const hint = { tiles: /room|floor|terrain|base/i, walls: /wall|architect/i, objects: /object|prop|furniture|token/i, lights: /light/i, fx: /light|fx|effect|prop/i, portals: /prop|door|architect/i, stairs: /room|floor|prop/i }[asset.category];
-    const target = this.doc.layers.find((l) => hint.test(l.name) && !l.locked && l.visible);
+    const target = this.doc.layers.find((l) => !l.global && hint.test(l.name) && !l.locked && l.visible);
     const cur = this.activeLayer;
-    if (target && !(cur && hint.test(cur.name) && !cur.locked)) this.activeLayerId = target.id;
+    if (target && !(cur && !cur.global && hint.test(cur.name) && !cur.locked)) this.activeLayerId = target.id;
     this.emit('assets', 'tool', 'selection');
   }
 }

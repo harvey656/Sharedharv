@@ -73,7 +73,7 @@ try {
   await page.click('button:has-text("Create Map")');
   await page.waitForTimeout(200);
   ok(await ev(() => editor.doc.title === 'E2E Test Map' && editor.doc.cols === 24 && editor.doc.rows === 16), 'created a 24x16 map titled E2E Test Map');
-  ok(await ev(() => editor.doc.layers.length === 4 && editor.doc.layers[3].elements.length === 1), 'new map has 4 layers and a base floor');
+  ok(await ev(() => editor.doc.layers.length === 5 && editor.doc.layers.filter((l) => l.global).length === 3 && editor.doc.layers[4].elements.length === 1), 'new map has 3 global layers, 2 tree layers and a base floor');
 
   console.log('Drawing tools');
   await clickAsset(page, 'tile_wood');
@@ -214,9 +214,9 @@ try {
   ok((await page.textContent('.toast')).toLowerCase().includes('locked'), 'user is told why');
 
   console.log('Layer reordering');
-  const names = () => ev(() => editor.doc.layers.map((l) => l.name));
+  const names = () => ev(() => editor.doc.layers.filter((l) => !l.global).map((l) => l.name));
   const order0 = await names();
-  await page.dragAndDrop('.layer-row >> nth=1', '.layer-row >> nth=0', { targetPosition: { x: 60, y: 2 } });
+  await page.dragAndDrop('.layer-row[draggable=true] >> nth=1', '.layer-row[draggable=true] >> nth=0', { targetPosition: { x: 60, y: 2 } });
   const order1 = await names();
   ok(order1[0] === order0[1] && order1[1] === order0[0] && order1.length === order0.length, `dragging a layer row above another reorders the stack (${order0.slice(0, 2)} -> ${order1.slice(0, 2)})`);
   await page.keyboard.press('Control+z');
@@ -229,7 +229,7 @@ try {
   await ev(() => { editor.doc.sunlight.enabled = false; editor.touch(); });
 
   console.log('Wall modes, portals, ruler, ellipse');
-  await ev(() => { editor.doc.layers.forEach((l) => { l.locked = false; l.visible = true; }); editor.activeLayerId = editor.doc.layers[0].id; editor.emit('doc'); });
+  await ev(() => { editor.doc.layers.forEach((l) => { l.locked = false; l.visible = true; }); editor.activeLayerId = editor.doc.layers.find((l) => !l.global).id; editor.emit('doc'); });
   const lastEl = () => ev(() => { const a = editor.activeLayer.elements; return JSON.parse(JSON.stringify(a[a.length - 1] ?? null)); });
   const lastOfType = async (t) => { const e = await lastEl(); return e?.type === t ? e : null; };
   await tool('wall');
@@ -287,7 +287,7 @@ try {
   ok((await count()) === e0 + 1 && ell.type === 'polygon' && ell.points.length === 48, 'ellipse tool creates a 48-point polygon room');
   await tool('select');
   console.log('Labels');
-  await ev(() => { editor.doc.layers.forEach((l) => { l.locked = false; l.visible = true; }); editor.activeLayerId = editor.doc.layers[0].id; editor.emit('doc'); });
+  await ev(() => { editor.doc.layers.forEach((l) => { l.locked = false; l.visible = true; }); editor.activeLayerId = editor.doc.layers.find((l) => !l.global).id; editor.emit('doc'); });
   await tool('label');
   const l0 = await count();
   await click(await w2s(10 * G, 8 * G));

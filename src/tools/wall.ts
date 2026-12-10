@@ -24,10 +24,10 @@ export function wallTool(): Tool {
   const refresh = (ed: Editor) => {
     const mode = ed.options.wallMode;
     if (mode === 'line') {
-      ed.preview = start ? { layerId: ed.activeLayerId, el: makeWall({ x1: start.x, y1: start.y, x2: (hover ?? start).x, y2: (hover ?? start).y, ...common(ed) }) } : null;
+      { const w = start ? makeWall({ x1: start.x, y1: start.y, x2: (hover ?? start).x, y2: (hover ?? start).y, ...common(ed) }) : null; ed.preview = w ? { layerId: ed.routeLayerId(w), el: w } : null; }
     } else if (pts.length) {
       const pp = hover && dist(hover, pts[pts.length - 1]) > 1 ? [...pts, hover] : pts;
-      ed.preview = pp.length >= 2 ? { layerId: ed.activeLayerId, el: makeWallPath({ points: pp, smooth: mode === 'curve', ...common(ed) }) } : null;
+      { const w = pp.length >= 2 ? makeWallPath({ points: pp, smooth: mode === 'curve', ...common(ed) }) : null; ed.preview = w ? { layerId: ed.routeLayerId(w), el: w } : null; }
     } else ed.preview = null;
     ed.touch();
   };

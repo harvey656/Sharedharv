@@ -37,7 +37,7 @@ await page.waitForSelector('.modal-foot:has-text("Donjon")');
 await page.selectOption('label.ctl:has-text("Put it in") select', 'add');
 await page.click('.modal-foot button.primary');
 await page.waitForFunction(() => !document.querySelector('.mapgen'));
-ok((await page.evaluate(() => window.editor.doc.layers.length)) === before + 4, 'adding puts four new layers into the open map');
+ok((await page.evaluate(() => window.editor.doc.layers.length)) === before + 2, 'adding puts two new tree layers into the open map (props and lights go to the global layers)');
 
 // picture → traced floors
 const png = await page.evaluate(() => {

@@ -4,6 +4,7 @@ import { clamp } from './geometry';
 import { uid } from './ids';
 import { makeBox, makeLight, makeStamp, makeWallBox } from './elements';
 import { normalizeWorld } from './world';
+import { ensureGlobals } from './layers';
 import { normalizeFxLayers, normalizeFxParams, normalizeFxPoints } from './fx';
 
 export const DEFAULT_GRID = 70;
@@ -37,12 +38,10 @@ export function createDoc(opts: { title?: string; cols?: number; rows?: number; 
     ambientColor: '#0a0e1c', ambientDarkness: 0.6,
     sunlight: defaultSunlight(),
     lighting: defaultLighting(),
-    layers: [
-      newLayer('Dynamic Lights', 'Lighting & FX'),
-      newLayer('Objects & Tokens', 'Dungeon Props'),
+    layers: ensureGlobals([
       newLayer('Rooms & Walls', 'Architecture'),
       newLayer('Base Terrain Floor', 'Environment', base),
-    ],
+    ]),
   };
 }
 
@@ -52,12 +51,12 @@ export function createDemoDoc(): MapDoc {
   const stamp = (assetId: string, gx: number, gy: number, w: number, h: number, height: number, rotation: number, extra: Record<string, unknown> = {}) =>
     makeStamp({ assetId, x: g * gx, y: g * gy, w, h, height, rotation, shadowBlur: 12, ...extra });
 
-  const lights = newLayer('Dynamic Lights & Torches', 'Lighting & FX', [
+  const lights = Object.assign(newLayer('Lighting', '', [
     makeLight({ x: g * 5.5, y: g * 4.5, color: '#ff9838', radius: 310, height: 7 }),
     makeLight({ x: g * 10.5, y: g * 7.5, color: '#ff9838', radius: 320, height: 8 }),
     makeLight({ x: g * 16.5, y: g * 6.5, color: '#38bdf8', radius: 290, height: 9 }),
-  ]);
-  const objects = newLayer('Furniture, Doors & Props', 'Dungeon Props', [
+  ]), { global: 'lighting' as const });
+  const objects = Object.assign(newLayer('Placeables', '', [
     stamp('obj_table', 5.5, 4.5, 130, 66, 3, 0, { shadowShape: 'rect' }),
     stamp('obj_table', 5.5, 7.5, 130, 66, 3, 0, { shadowShape: 'rect' }),
     stamp('obj_barrel', 3.6, 3.6, 42, 42, 3.5, 0, { shadowShape: 'circle' }),
@@ -71,7 +70,7 @@ export function createDemoDoc(): MapDoc {
     stamp('obj_brazier', 10.5, 7.5, 50, 50, 4, 0, { shadowShape: 'circle' }),
     stamp('obj_chair', 4.2, 5.5, 36, 36, 2.5, 200, { shadowShape: 'circle', blocksLight: false }),
     stamp('obj_chair', 6.9, 5.5, 36, 36, 2.5, 20, { shadowShape: 'circle', blocksLight: false }),
-  ]);
+  ]), { global: 'placeables' as const });
   const walls = newLayer('Independent Walls & Enclosures', 'Architecture', [
     makeWallBox({ assetId: 'wall_stone', x: g * 3, y: g * 3, w: g * 10, h: g * 7 }),
     makeWallBox({ assetId: 'wall_stone', x: g * 13, y: g * 4, w: g * 6, h: g * 5 }),
@@ -85,7 +84,7 @@ export function createDemoDoc(): MapDoc {
   ]);
   return {
     ...createDoc({ title: 'The Sunken Tavern', cols: 22, rows: 15, baseFill: null }),
-    layers: [lights, objects, walls, rooms, base],
+    layers: ensureGlobals([lights, objects, walls, rooms, base]),
   };
 }
 
@@ -174,6 +173,7 @@ function normalizeLayer(raw: unknown): Layer | null {
   const bm = str(l.blendMode, 'source-over') as BlendMode;
   return {
     id: str(l.id, '') || uid('lyr'),
+    ...(l.global === 'lighting' || l.global === 'fx' || l.global === 'placeables' ? { global: l.global } : {}),
     name: str(l.name, 'Layer'),
     group: str(l.group, ''),
     visible: bool(l.visible, true),
@@ -218,6 +218,7 @@ export function normalizeDoc(raw: unknown): MapDoc {
   if (world) doc.world = world;
   if (typeof r.fxScale === 'number' && r.fxScale > 0 && r.fxScale < 1) doc.fxScale = Math.round(r.fxScale * 100) / 100;
   if (!doc.layers.length) doc.layers.push(newLayer('Layer 1', ''));
+  if (r.worldOff === true) doc.worldOff = true;
   if (Array.isArray(r.levels) && r.levels.length > 1) {
     const active = clamp(Math.round(num(r.activeLevel, 0)), 0, r.levels.length - 1);
     doc.levels = r.levels.map((lv: Record<string, unknown>, i: number) => ({
@@ -229,6 +230,8 @@ export function normalizeDoc(raw: unknown): MapDoc {
     doc.levels.forEach((lv) => { if (!lv.layers.length) lv.layers.push(newLayer('Layer 1', '')); });
     doc.activeLevel = active;
   }
+  ensureGlobals(doc.layers);
+  doc.levels?.forEach((lv) => { if (lv.layers !== doc.layers) ensureGlobals(lv.layers); });
   // Guarantee unique ids (hand-edited or merged files).
   const seen = new Set<string>();
   for (const lv of doc.levels?.map((x) => x.layers) ?? [doc.layers]) {

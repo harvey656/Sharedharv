@@ -22,7 +22,7 @@ function overlay(ctx: CanvasRenderingContext2D, mw: number, mh: number, color: s
 /** Colour grade (CSS-style filter on the map area), then tint, haze, weather, vignette and grain. `cycle` loops exactly over 0..1. */
 export function drawWorld(ctx: CanvasRenderingContext2D, doc: MapDoc, cycle = 0): void {
   const w: World | undefined = doc.world;
-  if (!w || isNeutral(w)) return;
+  if (!w || doc.worldOff || isNeutral(w)) return;
   const gs = doc.gridSize, mw = doc.cols * gs, mh = doc.rows * gs;
 
   const f: string[] = [];

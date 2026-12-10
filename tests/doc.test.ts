@@ -1,3 +1,4 @@
+import { allElements } from '../src/core/elements';
 import { describe, expect, it } from 'vitest';
 import { createDemoDoc, createDoc, normalizeDoc, normalizeElement } from '../src/core/doc';
 import { History } from '../src/core/history';
@@ -14,10 +15,10 @@ const assets: AssetLookup = {
 };
 
 describe('documents', () => {
-  it('creates a document with four layers and a base floor', () => {
+  it('creates a document with global layers, a wall layer and a base floor', () => {
     const d = createDoc({ cols: 10, rows: 8, baseFill: 'tile_grass' });
-    expect(d.layers).toHaveLength(4);
-    expect(d.layers[3].elements[0]).toMatchObject({ type: 'box', w: 700, h: 560, assetId: 'tile_grass' });
+    expect(d.layers.map((l) => l.global ?? 'tree')).toEqual(['lighting', 'fx', 'placeables', 'tree', 'tree']);
+    expect(d.layers[4].elements[0]).toMatchObject({ type: 'box', w: 700, h: 560, assetId: 'tile_grass' });
   });
   it('clamps map size', () => {
     const d = createDoc({ cols: 1, rows: 9999 });
@@ -37,9 +38,9 @@ describe('documents', () => {
     const d = normalizeDoc({ layers: [{ elements: [{ type: 'box', x: 'bad', w: NaN }, { type: 'nope' }, null, { type: 'polygon', points: [{ x: 1, y: 1 }] }] }, 7], cols: 9999, ambientDarkness: 55 });
     expect(d.cols).toBe(100);
     expect(d.ambientDarkness).toBe(1);
-    expect(d.layers).toHaveLength(1);
-    expect(d.layers[0].elements).toHaveLength(1);
-    expect(d.layers[0].elements[0]).toMatchObject({ type: 'box', x: 0, w: 70 });
+    expect(d.layers).toHaveLength(4);
+    expect(allElements(d)).toHaveLength(1);
+    expect(allElements(d)[0]).toMatchObject({ type: 'box', x: 0, w: 70 });
   });
   it('rejects non-documents', () => {
     expect(() => normalizeDoc(null)).toThrow();
@@ -48,7 +49,7 @@ describe('documents', () => {
   it('deduplicates colliding ids', () => {
     const e = { type: 'box', id: 'same', x: 0, y: 0, w: 10, h: 10 };
     const d = normalizeDoc({ layers: [{ id: 'a', elements: [e, e] }] });
-    expect(new Set(d.layers[0].elements.map((x) => x.id)).size).toBe(2);
+    expect(new Set(allElements(d).map((x) => x.id)).size).toBe(2);
   });
   it('opens files saved by the original single-file app (v1) and rejects foreign JSON', () => {
     const v1 = JSON.stringify({ mapTitle: 'The_Sunken_Tavern.dps', cols: 22, rows: 15, gridSize: 70, ambientDarkness: 0.45, ambientColor: '#090d1e', sunlight: { enabled: true, angle: 90 }, layers: [{ id: 'lyr_a', name: 'A', group: 'G', elements: [{ id: 'el_1', type: 'stamp', assetId: 'obj_table', x: 1, y: 2, w: 130, h: 66, height: 3, rotation: 0 }] }] });
@@ -56,7 +57,7 @@ describe('documents', () => {
     expect(p.legacy).toBe(true);
     expect(p.doc.title).toBe('The_Sunken_Tavern');
     expect(p.doc.sunlight.enabled).toBe(true);
-    expect(p.doc.layers[0].elements[0]).toMatchObject({ type: 'stamp', w: 130 });
+    expect(allElements(p.doc)[0]).toMatchObject({ type: 'stamp', w: 130 });
     expect(() => parseProject('{"hello":1}')).toThrow(/not a Dungeon Studio/);
     expect(() => parseProject('nope')).toThrow(/not valid JSON/);
     expect(() => parseProject(JSON.stringify({ format: FORMAT_ID, version: 99, doc: {} }))).toThrow(/newer version/);
@@ -107,11 +108,11 @@ describe('elements', () => {
   it('picks the topmost visible, unlocked element', () => {
     const d = createDoc({ baseFill: 'tile_cobble' });
     const room = makeBox({ x: 0, y: 0, w: 200, h: 200, assetId: 't' });
-    d.layers[2].elements.push(room);
+    d.layers[3].elements.push(room);
     expect(pickElement(d, 50, 50)?.el.id).toBe(room.id);
-    d.layers[2].locked = true;
-    expect(pickElement(d, 50, 50)?.layer.id).toBe(d.layers[3].id);
-    d.layers[3].visible = false;
+    d.layers[3].locked = true;
+    expect(pickElement(d, 50, 50)?.layer.id).toBe(d.layers[4].id);
+    d.layers[4].visible = false;
     expect(pickElement(d, 50, 50)).toBeNull();
   });
   it('builds stamp shadow polygons per profile', () => {

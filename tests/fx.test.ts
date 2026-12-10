@@ -1,3 +1,4 @@
+import { allElements } from '../src/core/elements';
 import { describe, expect, it } from 'vitest';
 import { emitterParticles, fxParamsOf } from '../src/core/fx';
 import { FX_PRESETS } from '../src/core/fx-presets';
@@ -36,7 +37,7 @@ describe('effects', () => {
     const el = makeEmitter({ x: 50, y: 60, assetId: 'fx_fire', ...fire, seed: 5 });
     d.layers[0].elements.push(el);
     const back = normalizeDoc(JSON.parse(JSON.stringify(d)));
-    const e2 = back.layers[0].elements.find((e) => e.type === 'emitter') as EmitterEl;
+    const e2 = allElements(back).find((e) => e.type === 'emitter') as EmitterEl;
     expect(e2.seed).toBe(5);
     expect(e2.count).toBe(fire.count);
     expect(hitTest(e2, 52, 62)).toBe(true);

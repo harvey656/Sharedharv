@@ -1,3 +1,4 @@
+import { allElements } from '../src/core/elements';
 import { describe, expect, it } from 'vitest';
 import { flattenPath } from '../src/core/path';
 import { cutPolyline, cutSegment, nearestWall, portalStyleFor, snapAlongWall, wallRuns } from '../src/core/portals';
@@ -87,14 +88,15 @@ describe('persistence', () => {
     const d = createDoc();
     d.layers[0].elements.push(makeWallPath({ points: [{ x: 0, y: 0 }, { x: 70, y: 0 }, { x: 70, y: 70 }], assetId: 'w', smooth: true }), makePortal({ x: 10, y: 10, kind: 'gate', open: true }));
     const back = normalizeDoc(JSON.parse(JSON.stringify(d)));
-    const [path, portal] = back.layers[0].elements;
+    const path = allElements(back).find((e) => e.type === 'wallpath')!, portal = allElements(back).find((e) => e.type === 'portal')!;
     expect(path.type === 'wallpath' && path.smooth && path.points.length).toBe(3);
     expect(portal.type === 'portal' && portal.kind === 'gate' && portal.open).toBe(true);
   });
   it('drops degenerate paths and unknown portal kinds fall back to door', () => {
     const d = normalizeDoc({ layers: [{ elements: [{ type: 'wallpath', points: [{ x: 0, y: 0 }] }, { type: 'portal', kind: 'banana', x: 1, y: 2 }] }] });
-    expect(d.layers[0].elements).toHaveLength(1);
-    expect(d.layers[0].elements[0].type === 'portal' && d.layers[0].elements[0].kind).toBe('door');
+    expect(allElements(d)).toHaveLength(1);
+    const p0 = allElements(d)[0];
+    expect(p0.type === 'portal' && p0.kind).toBe('door');
   });
 });
 
@@ -108,10 +110,11 @@ describe('portal styles', () => {
     const d = createDoc();
     d.layers[0].elements.push(makePortal({ x: 0, y: 0, kind: 'window', style: 'barred' }), makePortal({ x: 0, y: 0, kind: 'door' }));
     const back = normalizeDoc(JSON.parse(JSON.stringify(d)));
-    const [a, b] = back.layers[0].elements;
+    const [a, b] = allElements(back).filter((e) => e.type === 'portal');
     expect(a.type === 'portal' && a.style).toBe('barred');
     expect(b.type === 'portal' && b.style).toBe('wood');
     const old = normalizeDoc({ layers: [{ elements: [{ type: 'portal', kind: 'gate', x: 0, y: 0 }] }] });
-    expect(old.layers[0].elements[0].type === 'portal' && (old.layers[0].elements[0] as { style: string }).style).toBe('iron');
+    const op = allElements(old)[0];
+    expect(op.type === 'portal' && op.style).toBe('iron');
   });
 });

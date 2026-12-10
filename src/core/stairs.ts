@@ -27,8 +27,7 @@ export function findLinked(doc: MapDoc, el: StairsEl): { level: number; el: Stai
 export function addStairsCounterpart(doc: MapDoc, el: StairsEl): boolean {
   const t = stairsTarget(doc, el);
   if (t === null || findLinked(doc, el)) return false;
-  const layers = layersOfLevel(doc, t).filter((l) => !l.locked);
-  const layer = layers.find((l) => /room|floor/i.test(l.name)) ?? layers[0];
+  const layer = layersOfLevel(doc, t).find((l) => l.global === 'placeables' && !l.locked);
   if (!layer) return false;
   el.linkId ??= uid();
   layer.elements.push(makeStairs({
