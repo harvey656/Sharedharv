@@ -220,9 +220,12 @@ export function hitTest(el: MapElement, wx: number, wy: number, tol = 0): boolea
       );
       return d <= t;
     }
-    case 'box': return wx >= el.x && wx <= el.x + el.w && wy >= el.y && wy <= el.y + el.h;
+    case 'box': {
+      const m = el.autoWall ? el.wallThickness / 2 : 0; // the auto-wall straddles the edge, half of it outside the floor
+      return wx >= el.x - m && wx <= el.x + el.w + m && wy >= el.y - m && wy <= el.y + el.h + m;
+    }
     case 'wall': return pointToSegmentDist(wx, wy, el.x1, el.y1, el.x2, el.y2) <= Math.max(12, el.thickness) / 2 + tol;
-    case 'polygon': return el.points.length >= 3 && pointInPolygon(wx, wy, el.points);
+    case 'polygon': return el.points.length >= 3 && (pointInPolygon(wx, wy, el.points) || (el.autoWall && distToPolyline(wx, wy, el.points, true) <= el.wallThickness / 2 + tol));
     case 'label': {
       const { w, h } = labelBox(el);
       const l = rotatePoint({ x: wx, y: wy }, -(el.rotation || 0) * DEG, { x: el.x, y: el.y });

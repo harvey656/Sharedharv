@@ -13,7 +13,7 @@ import { AssetLibrary } from '../assets/library';
 import type { Asset } from '../assets/asset';
 import { hasMaterial } from './material';
 import { CUSTOM_FX, applyRecipe, areaSize, fxParamsOf, scaledCount } from './fx';
-import { makeEmitter } from './elements';
+import { makeEmitter, makeWallBox, makeWallPath } from './elements';
 import { forgetTerrain } from '../render/terrain';
 import { createTools, type Tool } from '../tools';
 
@@ -362,6 +362,26 @@ export class Editor {
     el.count = Math.max(1, Math.round(count));
     if (ov.length) el.ov = [...new Set(ov)];
     return el;
+  }
+
+  /** Turns each selected auto-walled floor into a plain floor plus its own wall element (so the walls can be selected, restyled and deleted separately). */
+  separateWalls(): number {
+    let n = 0;
+    const made: string[] = [];
+    for (const el of this.selectedElements()) {
+      if ((el.type !== 'box' && el.type !== 'polygon') || !el.autoWall) continue;
+      const found = findElement(this.doc, el.id);
+      if (!found) continue;
+      const keep = { height: Math.max(2, el.height), dropShadow: el.dropShadow, blocksLight: el.blocksLight, shadowBlur: el.shadowBlur };
+      const wall = el.type === 'box'
+        ? makeWallBox({ x: el.x, y: el.y, w: el.w, h: el.h, assetId: el.wallAssetId, thickness: el.wallThickness, ...keep })
+        : makeWallPath({ points: el.points.map((p) => ({ ...p })), closed: true, assetId: el.wallAssetId, thickness: el.wallThickness, ...keep });
+      el.autoWall = false; el.height = 0; el.dropShadow = false; el.blocksLight = false;
+      found.layer.elements.splice(found.layer.elements.indexOf(el) + 1, 0, wall);
+      made.push(wall.id); n++;
+    }
+    if (n) { this.select(made); this.commit(); }
+    return n;
   }
 
   /** Puts the selected effect over each selected floor (rectangles and polygons). */

@@ -168,6 +168,7 @@ export function InspectorPanel() {
           {(el.type === 'box' || el.type === 'polygon') && !many && (
             <>
               <Check checked={el.autoWall} onChange={(v) => edit((e) => { if (e.type === 'box' || e.type === 'polygon') { e.autoWall = v; if (v && e.height <= 0) e.height = 10; } })} label="Auto-wall around floor" />
+              {el.autoWall && <button class="btn-mini" title="Make the walls their own selectable element" onClick={() => ed.separateWalls()}>Separate walls</button>}
               {el.autoWall && (
                 <Slider label="Wall" value={el.wallThickness} min={4} max={60} format={(v) => `${v}px`}
                   onLive={(v) => edit((e) => { if (e.type === 'box' || e.type === 'polygon') e.wallThickness = v; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'box' || e.type === 'polygon') e.wallThickness = v; })} />
