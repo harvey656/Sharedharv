@@ -66,9 +66,9 @@ ok(Math.abs(moved.x - 500) < 400 && moved.x > 100, 'floating window follows the 
 
 const f = await box('.float-win .dock-tabs');
 await page.mouse.move(f.x + f.width - 60, f.y + 10); await page.mouse.down();
-await page.mouse.move(160, 300, { steps: 10 });
+await page.mouse.move(130, 300, { steps: 10 });
 ok((await page.$$('.dock-edge')).length === 1, 'empty left edge shows a drop strip while dragging');
-await page.mouse.move(140, 400, { steps: 4 });
+await page.mouse.move(112, 400, { steps: 4 });
 await page.mouse.up();
 ok((await page.$$('.sidebar.left .dock-group')).length === 1 && (await page.$$('.float-win')).length === 0, 'dropping on the left edge docks it there');
 

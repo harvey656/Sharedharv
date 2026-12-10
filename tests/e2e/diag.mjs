@@ -35,6 +35,11 @@ ok(await page.isVisible('.diag-line.error:has-text("test boom")'), 'errors are c
 await page.screenshot({ path: path.join(OUT, 'diag.png') });
 await page.keyboard.press('Escape');
 ok(!!(await page.$('.diag-hud')), 'overlay shows after closing');
+{
+  const g = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); const h = r('.diag-hud'), t = r('.toolbar'), s = r('.statusbar'); return { hl: h.left, hb: h.bottom, tr: t.right, st: s.top, tw: t.width }; });
+  ok(g.hl >= g.tr + 4 && g.hb <= g.st - 4, `overlay sits inside the map, clear of the toolbar and status bar (left ${Math.round(g.hl)} vs ${Math.round(g.tr)}, bottom ${Math.round(g.hb)} vs ${Math.round(g.st)})`);
+  ok(g.tw <= 90, `tool strip is slimmer (${Math.round(g.tw)}px)`);
+}
 await page.reload();
 await page.waitForFunction(() => !!window.editor);
 ok(!!(await page.$('.diag-hud')), 'setting persists across reload');
